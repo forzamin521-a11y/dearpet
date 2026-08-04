@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Link2, Pencil, Receipt } from "lucide-react";
 import {
+  getCustomerGroomingHistory,
   registerSaleForReservation,
   updateReservationStatus,
+  type CustomerHistoryEntry,
 } from "@/lib/actions/reservations";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,6 +74,18 @@ export function ReservationDetail({
   const [confirmStatus, setConfirmStatus] = useState<ReservationStatus | null>(
     null
   );
+  // 이전 방문 기록 — 고객이 왔을 때 지난 미용 내용을 바로 보여주기 위해 열자마자 불러온다
+  const [history, setHistory] = useState<CustomerHistoryEntry[] | null>(null);
+  const [historyPending, startHistoryTransition] = useTransition();
+  const customerId = reservation.customer?.id;
+
+  useEffect(() => {
+    if (!customerId) return;
+    startHistoryTransition(async () => {
+      const data = await getCustomerGroomingHistory(customerId);
+      setHistory(data);
+    });
+  }, [customerId]);
 
   const hasSale = reservation.sales.length > 0;
 
@@ -308,6 +322,78 @@ export function ReservationDetail({
               </div>
             ))}
           </section>
+
+          {/* 이전 방문 기록 */}
+          {customerId && (
+            <>
+              <Separator />
+              <section className="space-y-2">
+                <p className="text-sm font-semibold">이전 방문 기록</p>
+                {historyPending && (
+                  <p className="py-3 text-center text-xs text-muted-foreground">
+                    불러오는 중...
+                  </p>
+                )}
+                {!historyPending &&
+                  (history ?? []).filter((entry) => entry.reservationId !== reservation.id)
+                    .length === 0 && (
+                    <p className="py-3 text-center text-xs text-muted-foreground">
+                      지난 방문 기록이 없습니다.
+                    </p>
+                  )}
+                {!historyPending && (
+                  <div className="max-h-64 space-y-2 overflow-y-auto">
+                    {(history ?? [])
+                      .filter((entry) => entry.reservationId !== reservation.id)
+                      .map((entry) => {
+                        const entryStatus =
+                          RESERVATION_STATUS[
+                            entry.status as keyof typeof RESERVATION_STATUS
+                          ];
+                        return (
+                          <div
+                            key={entry.reservationId}
+                            className="space-y-1.5 rounded-md bg-muted/50 p-2 text-xs"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold">
+                                {formatKoreanDate(entry.date)}
+                              </span>
+                              {entryStatus && (
+                                <span
+                                  className={cn(
+                                    "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                                    entryStatus.bg,
+                                    entryStatus.text
+                                  )}
+                                >
+                                  {entryStatus.label}
+                                </span>
+                              )}
+                            </div>
+                            {entry.items.length > 0 && (
+                              <p className="text-muted-foreground">
+                                {entry.items
+                                  .map(
+                                    (item) =>
+                                      `🐾 ${item.petName} · ${item.serviceLabel ?? "서비스 미지정"}`
+                                  )
+                                  .join(" · ")}
+                              </p>
+                            )}
+                            {entry.memo && (
+                              <p className="text-muted-foreground">
+                                📝 {entry.memo}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
 
           {/* 동의서 */}
           {reservation.consent_submissions.length > 0 && (
