@@ -41,13 +41,6 @@ export async function saveAlimtalkTemplate(
     }
     allowed[v.key] = value;
   }
-  // 발송 대상 (예약금 안내 등)
-  if (def.targetSelectable) {
-    const target = variables.sendTarget;
-    allowed.sendTarget = ["all", "new", "existing"].includes(target)
-      ? target
-      : "all";
-  }
 
   const supabase = await createClient();
   const { error } = await supabase

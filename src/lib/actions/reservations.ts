@@ -134,6 +134,7 @@ export async function createReservation(
       const alimtalkCtx = await loadAlimtalkContext(reservation.id);
       if (!alimtalkCtx) return;
 
+      // 기본/예약금 안내는 예약 모달에서 매장이 직접 선택한 것만 나간다 (자동발송 없음).
       for (const kind of input.alimtalkKinds) {
         if (kind === "consent") {
           if (!input.consentFormId) continue;
@@ -148,22 +149,6 @@ export async function createReservation(
         } else {
           await sendAlimtalk(kind, alimtalkCtx);
         }
-      }
-
-      // 예약금 안내 자동 발송 (설정에서 사용 시, 신규/기존 고객 대상 필터 적용)
-      // 모달에서 직접 선택해 이미 보낸 경우에는 중복 발송하지 않는다.
-      if (!input.alimtalkKinds.includes("deposit")) {
-        const { count: priorCount } = await supabase
-          .from("reservations")
-          .select("id", { count: "exact", head: true })
-          .eq("shop_id", ctx.shop!.id)
-          .eq("customer_id", input.customerId)
-          .neq("id", reservation.id)
-          .neq("status", "deleted");
-        await sendAlimtalk("deposit", alimtalkCtx, {
-          onlyIfEnabled: true,
-          customerIsNew: (priorCount ?? 0) === 0,
-        });
       }
     } catch (e) {
       console.error("[alimtalk] 예약 알림톡 백그라운드 발송 실패:", e);

@@ -27,6 +27,7 @@ import { monthRangeKst, shiftMonth } from "@/lib/time";
 import type { ShopDetail } from "@/lib/data/admin";
 import { ShopStatusBadge } from "../../shop-status-badge";
 import { ShopSuspendControls } from "../../shop-suspend-controls";
+import { ShopDeleteControl } from "../../shop-delete-control";
 
 const KIND_COLORS = [
   "var(--chart-1)",
@@ -120,12 +121,20 @@ export function ShopDetailView({
             {shop.phone || "전화번호 없음"} · {shop.address || "주소 없음"}
           </p>
         </div>
-        <ShopSuspendControls
-          shop={shop}
-          ownerName={owner?.name ?? null}
-          staffCount={staffCount}
-          size="default"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <ShopSuspendControls
+            shop={shop}
+            ownerName={owner?.name ?? null}
+            staffCount={staffCount}
+            size="default"
+          />
+          <ShopDeleteControl
+            shop={shop}
+            ownerName={owner?.name ?? null}
+            staffCount={staffCount}
+            size="default"
+          />
+        </div>
       </div>
 
       {/* 월 선택 */}

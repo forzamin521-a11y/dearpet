@@ -133,8 +133,8 @@ export async function signupShop(
       });
       if (profileError) throw profileError;
 
-      // 4) 기본 알림톡 템플릿/동의서 시드
-      await admin.rpc("seed_shop_defaults", { p_shop_id: shop.id });
+      // 기본 서비스/상품/알림톡/동의서 시드는 승인 후 첫 로그인 시
+      // 설정 마법사(/onboarding)에서 진행한다 (여기서는 하지 않음).
     }
   } catch {
     // 롤백: 생성된 인증 계정 제거
@@ -210,6 +210,46 @@ export async function setShopStatus(
   const admin = createAdminClient();
   const { error } = await admin.from("shops").update({ status }).eq("id", shopId);
   if (error) return { ok: false, error: "상태 변경에 실패했습니다." };
+
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+/**
+ * 매장 완전 삭제 (슈퍼관리자 전용).
+ * 소속 계정(원장/실장)을 먼저 auth에서 삭제해 로그인을 즉시 차단하고
+ * (profiles는 auth.users의 on delete cascade로 함께 삭제된다),
+ * 이어서 shops 행을 삭제해 예약/매출/고객/반려동물/알림톡 등 나머지 매장
+ * 데이터를 cascade로 정리한다. 되돌릴 수 없다.
+ */
+export async function deleteShop(shopId: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "로그인이 필요합니다." };
+
+  const { data: me } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+  if (me?.role !== "super_admin") {
+    return { ok: false, error: "슈퍼관리자만 가능합니다." };
+  }
+
+  const admin = createAdminClient();
+  const { data: members } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("shop_id", shopId);
+
+  for (const member of members ?? []) {
+    await admin.auth.admin.deleteUser(member.id);
+  }
+
+  const { error } = await admin.from("shops").delete().eq("id", shopId);
+  if (error) return { ok: false, error: "매장 삭제에 실패했습니다." };
 
   revalidatePath("/admin");
   return { ok: true };

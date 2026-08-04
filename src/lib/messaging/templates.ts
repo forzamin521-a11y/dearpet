@@ -30,16 +30,7 @@ export interface AlimtalkTemplateDef {
   shopVars: ShopVarDef[];
   /** 시스템이 자동으로 채우는 변수 (설명용) */
   autoVars: string[];
-  /** 발송 대상(전체/신규 고객만/기존 고객만) 선택 가능 여부 — variables.sendTarget에 저장 */
-  targetSelectable?: boolean;
 }
-
-/** targetSelectable 템플릿의 발송 대상 값 (variables.sendTarget) */
-export const SEND_TARGET_LABEL: Record<string, string> = {
-  all: "모든 고객",
-  new: "신규 고객만 (첫 예약)",
-  existing: "기존 고객만",
-};
 
 export const ALIMTALK_TEMPLATES: Record<AlimtalkKind, AlimtalkTemplateDef> = {
   basic: {
@@ -100,7 +91,6 @@ export const ALIMTALK_TEMPLATES: Record<AlimtalkKind, AlimtalkTemplateDef> = {
       },
     ],
     autoVars: ["shopName", "shopPhone", "visitDateTime", "petNames"],
-    targetSelectable: true,
   },
   pre_visit: {
     kind: "pre_visit",

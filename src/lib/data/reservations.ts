@@ -78,6 +78,7 @@ export async function getReservations(
     .from("reservations")
     .select(RESERVATION_SELECT)
     .eq("shop_id", shopId)
+    .eq("imported", false)
     .gte("date", fromDate)
     .lte("date", toDate)
     .order("date")

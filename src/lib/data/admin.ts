@@ -53,6 +53,7 @@ export async function getShopsOverview(month: string): Promise<ShopOverviewRow[]
       admin
         .from("reservations")
         .select("shop_id, status")
+        .eq("imported", false)
         .gte("date", start)
         .lt("date", endExclusive),
       admin
@@ -165,6 +166,7 @@ export async function getShopDetail(
       .from("reservations")
       .select("status")
       .eq("shop_id", shopId)
+      .eq("imported", false)
       .gte("date", start)
       .lt("date", endExclusive),
     admin

@@ -21,26 +21,18 @@ import { ALIMTALK_KIND_LABEL } from "@/lib/constants";
 import { getAppUrl } from "@/lib/site";
 import {
   ALIMTALK_TEMPLATES,
-  SEND_TARGET_LABEL,
   renderTemplate,
   resolveShopVars,
 } from "@/lib/messaging/templates";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatKoreanDate, formatKoreanTime, todayString } from "@/lib/time";
 import type { AlimtalkKind, AlimtalkLog, AlimtalkTemplate } from "@/lib/types";
 
-// senior(노령견 안내)는 노령견 동의서 발송으로 대체되어 목록에서 제외
-const SELECT_KINDS: AlimtalkKind[] = ["basic", "consent"];
+// senior(노령견 안내)는 노령견 동의서 발송으로 대체되어 목록에서 제외.
+// deposit(예약금 안내)은 자동발송 없이 예약 모달에서 매장이 직접 선택할 때만 나간다.
+const SELECT_KINDS: AlimtalkKind[] = ["basic", "deposit", "consent"];
 // confirm(예약 접수)은 basic(기본 예약 안내)으로 통합되어 목록에서 제외
 const AUTO_KINDS: AlimtalkKind[] = [
-  "deposit",
   "pre_visit",
   "change",
   "cancel",
@@ -49,8 +41,6 @@ const AUTO_KINDS: AlimtalkKind[] = [
 ];
 
 const AUTO_KIND_DESC: Partial<Record<AlimtalkKind, string>> = {
-  deposit:
-    "예약 등록 시 직접 선택해 발송하거나, 사용으로 켜면 자동 발송됩니다. 문구 편집에서 계좌번호·예약금과 자동 발송 대상(모든 고객/신규만/기존만)을 설정하세요.",
   pre_visit: "예약 전날 오후 6시에 다음 날 예약 고객에게 자동 발송됩니다.",
   change: "예약이 변경되었을 때 자동 발송됩니다.",
   cancel: "예약이 취소되었을 때 자동 발송됩니다.",
@@ -58,17 +48,13 @@ const AUTO_KIND_DESC: Partial<Record<AlimtalkKind, string>> = {
   no_show: "예약 상태를 '노쇼'로 변경했을 때 발송됩니다.",
 };
 
-/** 저장된 variables에서 편집 다이얼로그 초기값 구성 (shopVars + 발송 대상) */
+/** 저장된 variables에서 편집 다이얼로그 초기값 구성 (shopVars) */
 function buildEditableVars(
   kind: AlimtalkKind,
   saved: Record<string, string> | null | undefined
 ): Record<string, string> {
   const def = ALIMTALK_TEMPLATES[kind];
-  const vars = resolveShopVars(def, saved);
-  if (def.targetSelectable) {
-    vars.sendTarget = saved?.sendTarget ?? "all";
-  }
-  return vars;
+  return resolveShopVars(def, saved);
 }
 
 export function AlimtalkManager({
@@ -313,31 +299,6 @@ function VariableEditDialog({
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            {def.targetSelectable && (
-              <div className="space-y-1">
-                <Label>발송 대상</Label>
-                <Select
-                  value={vars.sendTarget ?? "all"}
-                  onValueChange={(v) =>
-                    setVars((prev) => ({ ...prev, sendTarget: v }))
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(SEND_TARGET_LABEL).map(([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  신규 고객은 이 매장에 이전 예약 이력이 없는(첫 예약) 고객입니다.
-                </p>
-              </div>
-            )}
             {def.shopVars.map((v) => (
               <div key={v.key} className="space-y-1">
                 <Label htmlFor={`var-${v.key}`}>{v.label}</Label>

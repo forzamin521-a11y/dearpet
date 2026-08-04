@@ -54,6 +54,8 @@ export interface Shop {
   logo_url: string | null;
   status: ShopStatus;
   box_settings: BoxSettings;
+  /** 승인 후 첫 로그인 시 설정 마법사를 봤는지 (기존 매장은 마이그레이션에서 true로 소급 처리) */
+  onboarded: boolean;
   created_at: string;
 }
 
@@ -173,6 +175,8 @@ export interface Reservation {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  /** teepee 등 외부 시스템에서 이관한 과거 예약이면 true — 캘린더엔 숨기고 통계/이력에만 반영 */
+  imported: boolean;
 }
 
 export interface ReservationPet {

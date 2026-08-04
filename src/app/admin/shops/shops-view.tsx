@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ShopOverviewRow } from "@/lib/data/admin";
 import { ShopStatusBadge } from "../shop-status-badge";
 import { ShopSuspendControls } from "../shop-suspend-controls";
+import { ShopDeleteControl } from "../shop-delete-control";
 
 export function ShopsView({ rows }: { rows: ShopOverviewRow[] }) {
   const pending = rows.filter((r) => r.shop.status === "pending");
@@ -44,6 +46,7 @@ export function ShopsView({ rows }: { rows: ShopOverviewRow[] }) {
 }
 
 function ShopRow({ row }: { row: ShopOverviewRow }) {
+  const router = useRouter();
   const { shop } = row;
 
   return (
@@ -75,11 +78,19 @@ function ShopRow({ row }: { row: ShopOverviewRow }) {
           {row.stats.alimtalkSent}건
         </p>
       </Link>
-      <ShopSuspendControls
-        shop={shop}
-        ownerName={row.ownerName}
-        staffCount={row.staffCount}
-      />
+      <div className="flex shrink-0 gap-2">
+        <ShopSuspendControls
+          shop={shop}
+          ownerName={row.ownerName}
+          staffCount={row.staffCount}
+        />
+        <ShopDeleteControl
+          shop={shop}
+          ownerName={row.ownerName}
+          staffCount={row.staffCount}
+          onDeleted={() => router.refresh()}
+        />
+      </div>
     </div>
   );
 }

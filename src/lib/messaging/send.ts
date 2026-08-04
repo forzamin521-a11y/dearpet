@@ -31,7 +31,7 @@ export interface AlimtalkContext {
 export async function sendAlimtalk(
   kind: AlimtalkKind,
   ctx: AlimtalkContext,
-  options: { onlyIfEnabled?: boolean; customerIsNew?: boolean } = {}
+  options: { onlyIfEnabled?: boolean } = {}
 ): Promise<void> {
   if (!ctx.phone) return;
 
@@ -45,13 +45,7 @@ export async function sendAlimtalk(
 
   if (options.onlyIfEnabled && !setting?.enabled) return;
 
-  // 발송 대상 필터 (variables.sendTarget: all | new | existing)
   const savedVars = setting?.variables as Record<string, string> | null;
-  const target = savedVars?.sendTarget;
-  if (options.customerIsNew !== undefined) {
-    if (target === "new" && !options.customerIsNew) return;
-    if (target === "existing" && options.customerIsNew) return;
-  }
 
   const def = ALIMTALK_TEMPLATES[kind];
   const content = renderTemplate(def.body, {

@@ -9,6 +9,10 @@ const GROUPS: Array<{
   items: Array<{ title: string; href: string }>;
 }> = [
   {
+    label: "시작하기",
+    items: [{ title: "🧭 매장 설정 마법사", href: "/onboarding" }],
+  },
+  {
     label: "운영",
     items: [
       { title: "매장 정보 설정", href: "/settings/shop" },

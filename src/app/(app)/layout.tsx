@@ -20,6 +20,9 @@ export default async function AppLayout({
   const canStats = hasPermission(profile, "stats");
   const isOwner = profile.role === "owner";
 
+  // 승인 후 매장관리자의 첫 로그인이면 설정 마법사부터 보여준다.
+  if (isOwner && !shop.onboarded) redirect("/onboarding");
+
   return (
     <TooltipProvider>
       <SidebarProvider>
