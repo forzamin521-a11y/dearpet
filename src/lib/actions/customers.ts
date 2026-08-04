@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import { kstDateString } from "@/lib/time";
+import { formatPhoneNumber } from "@/lib/phone";
 import type { ActionResult } from "./auth";
 import type { PetSpecies } from "@/lib/types";
 
@@ -54,7 +55,7 @@ export async function createCustomer(
     .insert({
       shop_id: ctx.shop!.id,
       name: input.name.trim(),
-      phones: input.phones.filter((p) => p.trim()),
+      phones: input.phones.filter((p) => p.trim()).map(formatPhoneNumber),
       alimtalk_opt_in: input.alimtalk_opt_in,
       memo: input.memo,
     })
@@ -99,7 +100,7 @@ export async function updateCustomer(
     .from("customers")
     .update({
       name: input.name.trim(),
-      phones: input.phones.filter((p) => p.trim()),
+      phones: input.phones.filter((p) => p.trim()).map(formatPhoneNumber),
       alimtalk_opt_in: input.alimtalk_opt_in,
       memo: input.memo,
     })
@@ -460,7 +461,7 @@ export async function bulkCreateCustomers(
       toInsert.map((g) => ({
         shop_id: ctx.shop!.id,
         name: g.name,
-        phones: g.phone ? [g.phone] : [],
+        phones: g.phone ? [formatPhoneNumber(g.phone)] : [],
         memo: g.memo,
       }))
     )

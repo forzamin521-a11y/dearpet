@@ -8,6 +8,7 @@ import { getAuthContext, hasPermission } from "@/lib/auth";
 import { sendAlimtalk, type AlimtalkContext } from "@/lib/messaging/send";
 import { STATUS_ALIMTALK } from "@/lib/constants";
 import { getAppUrl } from "@/lib/site";
+import { formatPhoneNumber } from "@/lib/phone";
 import type { ActionResult } from "./auth";
 import type { AlimtalkKind, ReservationStatus, SaleItem } from "@/lib/types";
 
@@ -187,7 +188,7 @@ export async function createReservationWithNewCustomer(
     .insert({
       shop_id: ctx.shop!.id,
       name: customer.name.trim(),
-      phones: customer.phone.trim() ? [customer.phone.trim()] : [],
+      phones: customer.phone.trim() ? [formatPhoneNumber(customer.phone.trim())] : [],
       memo: customer.memo,
     })
     .select("id")

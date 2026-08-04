@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { CustomerInput, PetInput } from "@/lib/actions/customers";
+import { formatPhoneNumber } from "@/lib/phone";
 import type { CustomerWithPets } from "./page";
 
 export interface CustomerFormValues {
@@ -95,6 +96,13 @@ export function CustomerForm({
               onChange={(e) =>
                 setPhones((prev) =>
                   prev.map((p, j) => (j === i ? e.target.value : p))
+                )
+              }
+              onBlur={() =>
+                setPhones((prev) =>
+                  prev.map((p, j) =>
+                    j === i && p.trim() ? formatPhoneNumber(p) : p
+                  )
                 )
               }
               placeholder="010-0000-0000"
