@@ -140,16 +140,16 @@ export const ALIMTALK_TEMPLATES: Record<AlimtalkKind, AlimtalkTemplateDef> = {
  * 코드가 비어 있는 kind는 실제 발송 시 실패 처리된다. (FakeProvider는 무관)
  */
 export const ALIGO_TEMPLATE_CODES: Record<AlimtalkKind, string> = {
-  basic: "",
-  senior: "",
-  consent: "",
-  confirm: "",
-  deposit: "",
-  pre_visit: "",
-  change: "",
-  cancel: "",
-  finishing: "",
-  no_show: "",
+  basic: "UJ_6239",
+  senior: "", // 미사용 — 노령견은 consent(동의서)로 대체
+  consent: "UJ_6240",
+  confirm: "", // 미사용 — basic으로 통합
+  deposit: "UJ_6241",
+  pre_visit: "UJ_6242",
+  change: "UJ_6243",
+  cancel: "UJ_6244",
+  finishing: "UJ_6245",
+  no_show: "UJ_6246",
 };
 
 /** {{변수}} 치환. 빈 변수로 남는 말미 공백은 제거한다. */
