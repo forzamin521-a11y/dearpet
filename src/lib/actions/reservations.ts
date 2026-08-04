@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthContext, hasPermission } from "@/lib/auth";
@@ -126,41 +127,48 @@ export async function createReservation(
     return { ok: false, error: "예약 상세 저장에 실패했습니다." };
   }
 
-  // 선택 발송 알림톡
-  const alimtalkCtx = await loadAlimtalkContext(reservation.id);
-  if (alimtalkCtx) {
-    for (const kind of input.alimtalkKinds) {
-      if (kind === "consent") {
-        if (!input.consentFormId) continue;
-        const link = await createConsentSubmission(
-          ctx.shop!.id,
-          input.consentFormId,
-          input.customerId,
-          input.pets[0]?.petId ?? null,
-          reservation.id
-        );
-        await sendAlimtalk(kind, { ...alimtalkCtx, consentLink: link ?? "" });
-      } else {
-        await sendAlimtalk(kind, alimtalkCtx);
-      }
-    }
+  // 선택 발송 알림톡 — 카카오 릴레이 네트워크 왕복 때문에 응답이 늦어지지 않도록
+  // 예약 저장 완료 응답을 먼저 보내고, 발송 자체는 백그라운드에서 처리한다.
+  after(async () => {
+    try {
+      const alimtalkCtx = await loadAlimtalkContext(reservation.id);
+      if (!alimtalkCtx) return;
 
-    // 예약금 안내 자동 발송 (설정에서 사용 시, 신규/기존 고객 대상 필터 적용)
-    // 모달에서 직접 선택해 이미 보낸 경우에는 중복 발송하지 않는다.
-    if (!input.alimtalkKinds.includes("deposit")) {
-      const { count: priorCount } = await supabase
-        .from("reservations")
-        .select("id", { count: "exact", head: true })
-        .eq("shop_id", ctx.shop!.id)
-        .eq("customer_id", input.customerId)
-        .neq("id", reservation.id)
-        .neq("status", "deleted");
-      await sendAlimtalk("deposit", alimtalkCtx, {
-        onlyIfEnabled: true,
-        customerIsNew: (priorCount ?? 0) === 0,
-      });
+      for (const kind of input.alimtalkKinds) {
+        if (kind === "consent") {
+          if (!input.consentFormId) continue;
+          const link = await createConsentSubmission(
+            ctx.shop!.id,
+            input.consentFormId,
+            input.customerId,
+            input.pets[0]?.petId ?? null,
+            reservation.id
+          );
+          await sendAlimtalk(kind, { ...alimtalkCtx, consentLink: link ?? "" });
+        } else {
+          await sendAlimtalk(kind, alimtalkCtx);
+        }
+      }
+
+      // 예약금 안내 자동 발송 (설정에서 사용 시, 신규/기존 고객 대상 필터 적용)
+      // 모달에서 직접 선택해 이미 보낸 경우에는 중복 발송하지 않는다.
+      if (!input.alimtalkKinds.includes("deposit")) {
+        const { count: priorCount } = await supabase
+          .from("reservations")
+          .select("id", { count: "exact", head: true })
+          .eq("shop_id", ctx.shop!.id)
+          .eq("customer_id", input.customerId)
+          .neq("id", reservation.id)
+          .neq("status", "deleted");
+        await sendAlimtalk("deposit", alimtalkCtx, {
+          onlyIfEnabled: true,
+          customerIsNew: (priorCount ?? 0) === 0,
+        });
+      }
+    } catch (e) {
+      console.error("[alimtalk] 예약 알림톡 백그라운드 발송 실패:", e);
     }
-  }
+  });
 
   revalidatePath("/reservations");
   return { ok: true, reservationId: reservation.id };
@@ -376,10 +384,16 @@ export async function updateReservation(
   if (petsError) return { ok: false, error: "예약 상세 저장에 실패했습니다." };
 
   if (options.notifyChange) {
-    const alimtalkCtx = await loadAlimtalkContext(reservationId);
-    if (alimtalkCtx) {
-      await sendAlimtalk("change", alimtalkCtx, { onlyIfEnabled: true });
-    }
+    after(async () => {
+      try {
+        const alimtalkCtx = await loadAlimtalkContext(reservationId);
+        if (alimtalkCtx) {
+          await sendAlimtalk("change", alimtalkCtx, { onlyIfEnabled: true });
+        }
+      } catch (e) {
+        console.error("[alimtalk] 예약 변경 알림톡 백그라운드 발송 실패:", e);
+      }
+    });
   }
 
   revalidatePath("/reservations");
@@ -425,13 +439,19 @@ export async function updateReservationStatus(
     if (!saleResult.ok) return saleResult;
   }
 
-  // 상황별 자동 알림톡 (설정에서 사용으로 켜둔 것만)
+  // 상황별 자동 알림톡 (설정에서 사용으로 켜둔 것만) — 응답을 기다리게 하지 않는다.
   const autoKind = STATUS_ALIMTALK[status];
   if (autoKind) {
-    const alimtalkCtx = await loadAlimtalkContext(reservationId);
-    if (alimtalkCtx) {
-      await sendAlimtalk(autoKind, alimtalkCtx, { onlyIfEnabled: true });
-    }
+    after(async () => {
+      try {
+        const alimtalkCtx = await loadAlimtalkContext(reservationId);
+        if (alimtalkCtx) {
+          await sendAlimtalk(autoKind, alimtalkCtx, { onlyIfEnabled: true });
+        }
+      } catch (e) {
+        console.error("[alimtalk] 상태변경 알림톡 백그라운드 발송 실패:", e);
+      }
+    });
   }
 
   revalidatePath("/reservations");
@@ -452,25 +472,23 @@ async function createSaleFromReservation(
 ): Promise<ActionResult> {
   const admin = createAdminClient();
 
-  const { data: existing } = await admin
-    .from("sales")
-    .select("id")
-    .eq("reservation_id", reservationId)
-    .maybeSingle();
+  // 서로 무관한 조회라 병렬로 실행해 응답 시간을 줄인다.
+  const [{ data: existing }, { data: reservation }] = await Promise.all([
+    admin.from("sales").select("id").eq("reservation_id", reservationId).maybeSingle(),
+    admin
+      .from("reservations")
+      .select(
+        `id, shop_id, customer_id, staff_id, date,
+         reservation_pets(
+           pet:pets(name),
+           service:services(name, emoji),
+           option:product_options(name, product:grooming_products(name))
+         )`
+      )
+      .eq("id", reservationId)
+      .single(),
+  ]);
   if (existing) return { ok: false, error: "이미 매출이 등록된 예약입니다." };
-
-  const { data: reservation } = await admin
-    .from("reservations")
-    .select(
-      `id, shop_id, customer_id, staff_id, date,
-       reservation_pets(
-         pet:pets(name),
-         service:services(name, emoji),
-         option:product_options(name, product:grooming_products(name))
-       )`
-    )
-    .eq("id", reservationId)
-    .single();
   if (!reservation) return { ok: false, error: "예약을 찾을 수 없습니다." };
 
   const pets = (reservation.reservation_pets ?? []) as unknown as Array<{
