@@ -290,6 +290,11 @@ export function ReservationBox({
   const start = formatKoreanTime(String(reservation.start_time).slice(0, 5));
   const end = formatKoreanTime(String(reservation.end_time).slice(0, 5));
 
+  // 30분 예약처럼 박스가 짧으면 줄 수를 줄여서 잘리지 않고 다 보이게 한다.
+  const boxHeight = typeof style.height === "number" ? style.height : Infinity;
+  const tiny = boxHeight < 44; // 대략 25분 이하
+  const compact = boxHeight < 70; // 대략 40분 이하
+
   /** 반려동물이 받는 서비스 (신규 services 우선, 구 상품>옵션 구조는 폴백) */
   const serviceLabel = (rp: ReservationFull["reservation_pets"][number]) =>
     rp.service
@@ -306,7 +311,10 @@ export function ReservationBox({
         onClick();
       }}
       className={cn(
-        "absolute inset-x-1 z-[5] overflow-hidden rounded-lg border p-1.5 text-left text-xs shadow-sm transition-shadow hover:shadow-md",
+        "absolute inset-x-1 z-[5] overflow-hidden rounded-lg border text-left shadow-sm transition-shadow hover:shadow-md",
+        tiny && "p-1 text-[10px] leading-tight",
+        compact && !tiny && "p-1 text-[11px] leading-tight",
+        !compact && "p-1.5 text-xs",
         status.bg,
         status.border,
         status.text,
@@ -315,46 +323,78 @@ export function ReservationBox({
       )}
       style={style}
     >
-      <span
-        className={cn(
-          "mb-0.5 inline-block rounded px-1 py-px text-[10px] font-bold text-white",
-          status.dot
-        )}
-      >
-        {status.label}
-      </span>
-      {reservation.status === "completed" && reservation.sales.length === 0 && (
-        <span className="mb-0.5 ml-1 inline-block rounded bg-red-500 px-1 py-px text-[10px] font-bold text-white">
-          매출 미등록
+      {!tiny && !compact && (
+        <span
+          className={cn(
+            "mb-0.5 inline-block rounded px-1 py-px text-[10px] font-bold text-white",
+            status.dot
+          )}
+        >
+          {status.label}
         </span>
       )}
-      {fields.customerName && (
+      {!tiny &&
+        !compact &&
+        reservation.status === "completed" &&
+        reservation.sales.length === 0 && (
+          <span className="mb-0.5 ml-1 inline-block rounded bg-red-500 px-1 py-px text-[10px] font-bold text-white">
+            매출 미등록
+          </span>
+        )}
+
+      {tiny ? (
+        // 아주 짧은 예약(대략 25분 이하): 한 줄에 상태색 점 + 고객명 + 시작시간만
         <p className="truncate font-semibold">
-          {reservation.customer?.name || "고객"}
+          <span
+            className={cn("mr-1 inline-block size-1.5 rounded-full", status.dot)}
+          />
+          {fields.customerName && (reservation.customer?.name || "고객")}
+          {fields.time && ` · ${start}`}
         </p>
-      )}
-      {fields.time && (
-        <p className="truncate opacity-80">
-          {start} ~ {end}
-        </p>
-      )}
-      {fields.petName &&
-        reservation.reservation_pets.map((rp) => {
-          const service = serviceLabel(rp);
-          return (
-            <div key={rp.id}>
-              <p className="truncate">
-                🐾 {rp.pet?.name}
-                {fields.breed && rp.pet?.breed ? ` (${rp.pet.breed})` : ""}
-              </p>
-              {fields.product && service && (
-                <p className="truncate pl-3 opacity-80">{service}</p>
+      ) : (
+        <>
+          {fields.customerName && (
+            <p className="truncate font-semibold">
+              {reservation.customer?.name || "고객"}
+              {compact && fields.time && (
+                <span className="ml-1 font-normal opacity-80">{start}</span>
               )}
-            </div>
-          );
-        })}
-      {fields.memo && reservation.memo && (
-        <p className="truncate opacity-70">📝 {reservation.memo}</p>
+            </p>
+          )}
+          {fields.time && !compact && (
+            <p className="truncate opacity-80">
+              {start} ~ {end}
+            </p>
+          )}
+          {fields.petName &&
+            !compact &&
+            reservation.reservation_pets.map((rp) => {
+              const service = serviceLabel(rp);
+              return (
+                <div key={rp.id}>
+                  <p className="truncate">
+                    🐾 {rp.pet?.name}
+                    {fields.breed && rp.pet?.breed ? ` (${rp.pet.breed})` : ""}
+                  </p>
+                  {fields.product && service && (
+                    <p className="truncate pl-3 opacity-80">{service}</p>
+                  )}
+                </div>
+              );
+            })}
+          {fields.petName && compact && (
+            <p className="truncate opacity-90">
+              🐾{" "}
+              {reservation.reservation_pets
+                .map((rp) => rp.pet?.name)
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+          )}
+          {fields.memo && !compact && reservation.memo && (
+            <p className="truncate opacity-70">📝 {reservation.memo}</p>
+          )}
+        </>
       )}
     </button>
   );

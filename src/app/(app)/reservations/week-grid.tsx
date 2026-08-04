@@ -18,6 +18,8 @@ import { PX_PER_MIN, ReservationBox } from "./day-grid";
 const DAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
 /** 요일당 담당자 1열 너비 — 일간뷰처럼 옆으로 스크롤해서 여러 날을 이어 보게 고정폭으로 둔다 */
 const COLUMN_WIDTH = 144;
+/** 왼쪽 고정 시간축 너비(w-14, 56px) — 자동 스크롤 위치 계산에 필요 */
+const AXIS_WIDTH = 56;
 
 interface WeekGridProps {
   date: string;
@@ -59,13 +61,19 @@ export function WeekGrid({
   const today = todayString();
   const todayRef = useRef<HTMLDivElement>(null);
 
-  // 오늘이 이번 주에 있으면, 오늘 칸이 뷰의 맨 왼쪽에 오도록 스크롤한다.
-  // (왼쪽으로 스크롤하면 지난 요일, 오른쪽으로 스크롤하면 남은 요일을 보게 됨)
+  // 오늘이 이번 주에 있으면, 오늘 칸이 왼쪽 고정 시간축 바로 옆(뷰의 맨 왼쪽)에
+  // 오도록 스크롤한다. (왼쪽으로 스크롤하면 지난 요일, 오른쪽으로 스크롤하면 남은
+  // 요일을 보게 됨) — scrollIntoView는 sticky 시간축을 고려하지 않아 살짝 어긋나게
+  // 스크롤되므로(지난 요일 일부가 시간축 옆에 잘려 보임), 좌표를 직접 계산한다.
   useEffect(() => {
-    todayRef.current?.scrollIntoView({
-      inline: "start",
-      block: "nearest",
-    });
+    const el = todayRef.current;
+    const scrollEl = el?.closest<HTMLElement>(".calendar-scroll");
+    if (!el || !scrollEl) return;
+    const target =
+      scrollEl.scrollLeft +
+      (el.getBoundingClientRect().left - scrollEl.getBoundingClientRect().left) -
+      AXIS_WIDTH;
+    scrollEl.scrollLeft = Math.max(0, target);
   }, [date]);
 
   const startMin = timeToMinutes(openTime);
