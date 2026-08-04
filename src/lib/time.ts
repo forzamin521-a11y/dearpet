@@ -51,3 +51,43 @@ export function kstDateString(offsetDays = 0): string {
   kst.setUTCDate(kst.getUTCDate() + offsetDays);
   return kst.toISOString().slice(0, 10);
 }
+
+/** 현재 KST 기준 "YYYY-MM" */
+export function currentMonthKst(): string {
+  return kstDateString().slice(0, 7);
+}
+
+/**
+ * "YYYY-MM" → 해당 월의 KST 기준 범위.
+ * start/endExclusive는 date 컬럼(reservations.date 등) 필터링용 "YYYY-MM-DD",
+ * startISO/endISO는 timestamptz 컬럼(alimtalk_logs.created_at 등) 필터링용 KST 자정 ISO.
+ */
+export function monthRangeKst(month: string): {
+  start: string;
+  endExclusive: string;
+  startISO: string;
+  endISO: string;
+  label: string;
+} {
+  const [y, m] = month.split("-").map(Number);
+  const start = `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-01`;
+  const nextY = m === 12 ? y + 1 : y;
+  const nextM = m === 12 ? 1 : m + 1;
+  const endExclusive = `${String(nextY).padStart(4, "0")}-${String(nextM).padStart(2, "0")}-01`;
+  return {
+    start,
+    endExclusive,
+    startISO: `${start}T00:00:00+09:00`,
+    endISO: `${endExclusive}T00:00:00+09:00`,
+    label: `${y}년 ${m}월`,
+  };
+}
+
+/** "YYYY-MM" 기준 이전/다음 달 "YYYY-MM" */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const total = y * 12 + (m - 1) + delta;
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  return `${String(ny).padStart(4, "0")}-${String(nm).padStart(2, "0")}`;
+}
