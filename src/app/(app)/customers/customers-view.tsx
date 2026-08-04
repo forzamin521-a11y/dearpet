@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Search, UserPlus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Search, UserPlus } from "lucide-react";
 import {
   createCustomer,
   deleteCustomer,
@@ -12,6 +12,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Sheet,
   SheetContent,
@@ -39,29 +46,80 @@ import {
 import { BulkUpload } from "./bulk-upload";
 import { CustomerDetailDialog } from "./customer-detail-dialog";
 import { CustomerForm, type CustomerFormValues } from "./customer-form";
-import type { CustomerWithPets, VisitCounts } from "./page";
+import type { CustomerFilter, CustomerWithPets } from "./page";
+
+const MONTH_OPTIONS = [1, 3, 6, 12];
 
 export function CustomersView({
   customers,
-  visitCounts,
+  total,
+  page,
+  pageSize,
   initialQuery,
+  initialFilter,
+  initialMonths,
 }: {
   customers: CustomerWithPets[];
-  visitCounts: VisitCounts;
+  total: number;
+  page: number;
+  pageSize: number;
   initialQuery: string;
+  initialFilter: CustomerFilter;
+  initialMonths: number;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [navPending, startNavTransition] = useTransition();
   const [query, setQuery] = useState(initialQuery);
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<CustomerWithPets | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CustomerWithPets | null>(
     null
   );
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const search = () => {
-    router.push(query.trim() ? `/customers?q=${encodeURIComponent(query)}` : "/customers");
+  const navigate = (
+    overrides: Partial<{
+      q: string;
+      filter: CustomerFilter;
+      months: number;
+      page: number;
+    }>
+  ) => {
+    const next = {
+      q: query,
+      filter: initialFilter,
+      months: initialMonths,
+      page,
+      ...overrides,
+    };
+    const params = new URLSearchParams();
+    if (next.q.trim()) params.set("q", next.q.trim());
+    if (next.filter !== "all") params.set("filter", next.filter);
+    if (next.filter === "inactive") params.set("months", String(next.months));
+    if (next.page > 1) params.set("page", String(next.page));
+    startNavTransition(() => {
+      router.push(`/customers${params.size ? `?${params}` : ""}`);
+    });
   };
+
+  const handleQueryChange = (value: string) => {
+    setQuery(value);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      navigate({ q: value, page: 1 });
+    }, 350);
+  };
+
+  const handleFilterChange = (filter: CustomerFilter) => {
+    navigate({ filter, page: 1 });
+  };
+
+  const handleMonthsChange = (months: number) => {
+    navigate({ months, page: 1 });
+  };
+
+  const isSearching = navPending;
 
   const handleCreate = (values: CustomerFormValues) => {
     startTransition(async () => {
@@ -92,23 +150,51 @@ export function CustomersView({
     });
   };
 
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
   return (
     <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <div className="relative max-w-sm flex-1">
             <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              className="pl-8"
-              placeholder="보호자 호칭 / 반려동물명 검색"
+              className="pl-8 pr-8"
+              placeholder="보호자 호칭 / 반려동물명 / 휴대폰 뒷자리 검색"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && search()}
+              onChange={(e) => handleQueryChange(e.target.value)}
             />
+            {isSearching && (
+              <Loader2 className="absolute right-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+            )}
           </div>
-          <Button variant="secondary" onClick={search}>
-            검색
-          </Button>
+          <Select value={initialFilter} onValueChange={handleFilterChange}>
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">전체 고객</SelectItem>
+              <SelectItem value="frequent">단골 고객 (완료 3회+)</SelectItem>
+              <SelectItem value="inactive">미방문 고객</SelectItem>
+            </SelectContent>
+          </Select>
+          {initialFilter === "inactive" && (
+            <Select
+              value={String(initialMonths)}
+              onValueChange={(v) => handleMonthsChange(Number(v))}
+            >
+              <SelectTrigger className="w-32">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MONTH_OPTIONS.map((m) => (
+                  <SelectItem key={m} value={String(m)}>
+                    {m}개월 이상
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <BulkUpload />
@@ -118,9 +204,16 @@ export function CustomersView({
         </div>
       </div>
 
-      <p className="text-sm text-muted-foreground">총 {customers.length}명</p>
+      <p className="text-sm text-muted-foreground">
+        총 {total.toLocaleString()}명 · {page}/{totalPages}페이지
+      </p>
 
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div
+        className={
+          "overflow-x-auto rounded-xl border bg-card transition-opacity" +
+          (isSearching ? " opacity-60" : "")
+        }
+      >
         <Table>
           <TableHeader>
             <TableRow>
@@ -139,14 +232,13 @@ export function CustomersView({
                   colSpan={6}
                   className="py-10 text-center text-muted-foreground"
                 >
-                  {initialQuery
+                  {initialQuery || initialFilter !== "all"
                     ? "검색 결과가 없습니다."
                     : "등록된 고객이 없습니다."}
                 </TableCell>
               </TableRow>
             )}
             {customers.map((customer) => {
-              const counts = visitCounts[customer.id];
               const firstPet = customer.pets[0];
               return (
                 <TableRow
@@ -174,13 +266,13 @@ export function CustomersView({
                     {customer.phones[0] ?? "-"}
                   </TableCell>
                   <TableCell className="text-center">
-                    {counts?.completed ?? 0}회
+                    {customer.completed_count}회
                   </TableCell>
                   <TableCell className="text-center">
-                    {counts?.canceled ?? 0}회
+                    {customer.canceled_count}회
                   </TableCell>
                   <TableCell className="text-center">
-                    {counts?.no_show ?? 0}회
+                    {customer.no_show_count}회
                   </TableCell>
                 </TableRow>
               );
@@ -188,6 +280,30 @@ export function CustomersView({
           </TableBody>
         </Table>
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            disabled={page <= 1 || navPending}
+            onClick={() => navigate({ page: page - 1 })}
+          >
+            <ChevronLeft />
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            {page} / {totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            disabled={page >= totalPages || navPending}
+            onClick={() => navigate({ page: page + 1 })}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      )}
 
       {/* 신규 고객 등록 */}
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>
@@ -211,7 +327,11 @@ export function CustomersView({
       {editTarget && (
         <CustomerDetailDialog
           customer={editTarget}
-          counts={visitCounts[editTarget.id]}
+          counts={{
+            completed: editTarget.completed_count,
+            canceled: editTarget.canceled_count,
+            no_show: editTarget.no_show_count,
+          }}
           pending={pending}
           onUpdate={handleUpdate}
           onDelete={() => setDeleteTarget(editTarget)}

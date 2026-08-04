@@ -101,7 +101,7 @@ export function CustomerDetailDialog({
   onClose,
 }: {
   customer: CustomerWithPets;
-  counts: VisitCounts[string] | undefined;
+  counts: VisitCounts | undefined;
   pending: boolean;
   onUpdate: (values: CustomerFormValues) => void;
   onDelete: () => void;

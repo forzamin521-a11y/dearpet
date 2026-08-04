@@ -509,20 +509,19 @@ export async function searchCustomers(query: string) {
   const q = query.trim();
   const digits = q.replace(/\D/g, "");
 
-  // 숫자 위주 입력이면 전화번호 검색 (phones가 배열이라 DB ilike 불가 → 서버에서 매칭)
+  // 숫자 위주 입력이면 전화번호 검색 (phones가 배열이라 DB ilike 불가 →
+  // list_customers RPC로 매장 전체를 훑지 않고 DB에서 바로 매칭)
   if (digits.length >= 2 && digits.length === q.replace(/[\s-]/g, "").length) {
-    const { data: all } = await supabase
-      .from("customers")
-      .select("id, phones")
-      .eq("shop_id", ctx.shop!.id);
+    const { data: matched } = await supabase.rpc("list_customers", {
+      p_shop_id: ctx.shop!.id,
+      p_search: digits,
+      p_filter: "all",
+      p_inactive_months: 3,
+      p_limit: 10,
+      p_offset: 0,
+    });
 
-    const matchedIds = (all ?? [])
-      .filter((c: { phones: string[] }) =>
-        c.phones.some((p) => p.replace(/\D/g, "").includes(digits))
-      )
-      .slice(0, 10)
-      .map((c: { id: string }) => c.id);
-
+    const matchedIds = (matched ?? []).map((c: { id: string }) => c.id);
     if (matchedIds.length === 0) return [];
     const { data } = await supabase
       .from("customers")

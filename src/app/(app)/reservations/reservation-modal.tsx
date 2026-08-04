@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { History, Minus, Plus, X } from "lucide-react";
+import { History, Loader2, Minus, Plus, X } from "lucide-react";
 import { searchCustomers } from "@/lib/actions/customers";
 import {
   getCustomerSignedConsents,
@@ -116,6 +116,7 @@ export function ReservationModal({
   const [mode, setMode] = useState<"existing" | "new">("existing");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CustomerWithPets[]>([]);
+  const [searching, setSearching] = useState(false);
   const [customer, setCustomer] = useState<CustomerWithPets | null>(() => {
     if (!editing?.customer) return null;
     const pets = editing.reservation_pets
@@ -181,11 +182,14 @@ export function ReservationModal({
     if (searchTimer.current) clearTimeout(searchTimer.current);
     if (!value.trim()) {
       setResults([]);
+      setSearching(false);
       return;
     }
+    setSearching(true);
     searchTimer.current = setTimeout(async () => {
       const data = await searchCustomers(value);
       setResults(data as unknown as CustomerWithPets[]);
+      setSearching(false);
     }, 250);
   };
 
@@ -563,29 +567,38 @@ export function ReservationModal({
                     placeholder="휴대폰 뒷자리 4자리 또는 반려동물명 검색"
                     autoFocus
                   />
-                  {results.length > 0 && (
+                  {searching && (
+                    <Loader2 className="absolute right-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+                  )}
+                  {query.trim() && !searching && (
                     <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border bg-popover shadow-md">
-                      {results.map((c) => (
-                        <li key={c.id}>
-                          <button
-                            type="button"
-                            className="w-full px-3 py-2 text-left text-sm hover:bg-accent"
-                            onClick={() => selectCustomer(c)}
-                          >
-                            {c.name || "(호칭 없음)"}
-                            {c.phones?.[0]
-                              ? ` (${c.phones[0].slice(-4)})`
-                              : ""}{" "}
-                            -{" "}
-                            {c.pets
-                              .map(
-                                (p) =>
-                                  `${p.name}${p.breed ? ` (${p.breed})` : ""}`
-                              )
-                              .join(", ") || "반려동물 없음"}
-                          </button>
+                      {results.length === 0 ? (
+                        <li className="px-3 py-2 text-sm text-muted-foreground">
+                          검색 결과가 없습니다.
                         </li>
-                      ))}
+                      ) : (
+                        results.map((c) => (
+                          <li key={c.id}>
+                            <button
+                              type="button"
+                              className="w-full px-3 py-2 text-left text-sm hover:bg-accent"
+                              onClick={() => selectCustomer(c)}
+                            >
+                              {c.name || "(호칭 없음)"}
+                              {c.phones?.[0]
+                                ? ` (${c.phones[0].slice(-4)})`
+                                : ""}{" "}
+                              -{" "}
+                              {c.pets
+                                .map(
+                                  (p) =>
+                                    `${p.name}${p.breed ? ` (${p.breed})` : ""}`
+                                )
+                                .join(", ") || "반려동물 없음"}
+                            </button>
+                          </li>
+                        ))
+                      )}
                     </ul>
                   )}
                 </div>
