@@ -33,9 +33,11 @@ export default async function AppLayout({
           canStats={canStats}
           isOwner={isOwner}
         />
-        <SidebarInset className="flex min-h-svh flex-col">
+        <SidebarInset className="flex min-h-svh min-w-0 flex-col overflow-hidden">
           <AppHeader />
-          <div className="flex flex-1 flex-col overflow-hidden">{children}</div>
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            {children}
+          </div>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>

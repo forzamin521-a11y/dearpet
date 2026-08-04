@@ -112,7 +112,7 @@ export const ALIMTALK_TEMPLATES: Record<AlimtalkKind, AlimtalkTemplateDef> = {
   },
   finishing: {
     kind: "finishing",
-    body: "고객님,\n{{shopName}} 입니다.\n\n미용이 곧 마무리됩니다. 픽업 부탁드립니다.\n\n▷반려동물명: {{petNames}}",
+    body: "고객님,\n{{shopName}} 입니다.\n\n미용이 곧 마무리됩니다.\n\n▷반려동물명: {{petNames}}",
     shopVars: [],
     autoVars: ["shopName", "petNames"],
   },

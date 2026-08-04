@@ -8,7 +8,7 @@ import { formatKoreanTime, minutesToTime, timeToMinutes } from "@/lib/time";
 import type { ReservationFull } from "@/lib/data/reservations";
 import type { BoxSettings, Profile } from "@/lib/types";
 
-const PX_PER_MIN = 1.6;
+export const PX_PER_MIN = 1.6;
 
 interface DayGridProps {
   date: string;
@@ -47,11 +47,22 @@ export function DayGrid({
 }: DayGridProps) {
   const [menu, setMenu] = useState<ColumnMenu | null>(null);
 
+  const dayReservations = reservations.filter((r) => r.date === date);
+
   const startMin = timeToMinutes(openTime);
-  const endMin = Math.max(timeToMinutes(closeTime), startMin + 60);
+  // 영업 마감 시간을 넘겨 끝나는 예약이 있으면(늦은 예약이 마감시간을 넘김) 그만큼 그리드를 늘려서
+  // 잘려 보이지 않게 한다.
+  const latestReservationEnd = dayReservations.reduce(
+    (max, r) => Math.max(max, timeToMinutes(String(r.end_time).slice(0, 5))),
+    0
+  );
+  const endMin = Math.max(
+    timeToMinutes(closeTime),
+    startMin + 60,
+    latestReservationEnd
+  );
   const totalMin = endMin - startMin;
 
-  const dayReservations = reservations.filter((r) => r.date === date);
   const hasUnassigned = dayReservations.some((r) => !r.staff_id);
 
   const visibleStaff = staff.filter((s) => !hiddenStaffIds.has(s.id));
@@ -254,7 +265,7 @@ export function DayGrid({
   );
 }
 
-function ReservationBox({
+export function ReservationBox({
   reservation,
   boxSettings,
   style,

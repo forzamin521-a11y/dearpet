@@ -169,7 +169,7 @@ export function ReservationsView(props: ReservationsViewProps) {
       </aside>
 
       {/* 메인 캘린더 */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="glass-toolbar sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b p-3">
           <div className="flex items-center gap-1">
             <Button
@@ -271,8 +271,8 @@ export function ReservationsView(props: ReservationsViewProps) {
         <div
           className={
             navPending
-              ? "flex-1 overflow-auto opacity-50 transition-opacity"
-              : "flex-1 overflow-auto"
+              ? "min-w-0 flex-1 overflow-auto opacity-50 transition-opacity"
+              : "min-w-0 flex-1 overflow-auto"
           }
         >
           {props.view === "day" ? (
@@ -294,8 +294,15 @@ export function ReservationsView(props: ReservationsViewProps) {
           ) : (
             <WeekGrid
               date={props.date}
+              openTime={props.openTime}
+              closeTime={props.closeTime}
+              boxSettings={props.boxSettings}
               reservations={props.reservations}
               staff={props.staff}
+              canCreate={props.permissions.create}
+              onSlotClick={(day, startTime, staffId) =>
+                setModalPrefill({ date: day, startTime, staffId })
+              }
               onDayClick={(d) => navigate(d, "day")}
               onReservationClick={setDetailTarget}
             />
