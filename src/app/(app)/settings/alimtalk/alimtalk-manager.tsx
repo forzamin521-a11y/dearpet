@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ALIMTALK_KIND_LABEL } from "@/lib/constants";
+import { getAppUrl } from "@/lib/site";
 import {
   ALIMTALK_TEMPLATES,
   SEND_TARGET_LABEL,
@@ -97,7 +98,7 @@ export function AlimtalkManager({
       customerName: "솜이맘",
       petNames: "솜이",
       visitDateTime: `${formatKoreanDate(todayString())} ${formatKoreanTime("14:00")}`,
-      consentLink: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://dearpet.vercel.app"}/consent/미리보기`,
+      consentLink: `${getAppUrl()}/consent/미리보기`,
     }),
     [shopName, shopPhone]
   );

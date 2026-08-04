@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { renderTemplate } from "@/lib/messaging/templates";
 import { formatKoreanDate, formatKoreanTime } from "@/lib/time";
-import { ConsentSignForm } from "./sign-form";
+import { ConsentFlow } from "./consent-flow";
 
 export const metadata: Metadata = { title: "동의서 작성" };
 
@@ -80,23 +80,17 @@ export default async function ConsentSignPage({
   }
 
   return (
-    <main className="mx-auto w-full max-w-lg flex-1 space-y-4 p-4">
-      <div className="rounded-xl border bg-card p-4">
-        <p className="text-sm font-semibold text-primary">{shop?.name}</p>
-        <h1 className="mt-1 text-xl font-bold">{form.title}</h1>
-        {shop && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {shop.address} · {shop.phone}
-          </p>
-        )}
-      </div>
-
-      <div className="rounded-xl border bg-card p-4">
-        <p className="whitespace-pre-wrap text-sm leading-relaxed">{content}</p>
-      </div>
-
-      <ConsentSignForm token={token} defaultName={customer?.name ?? ""} />
-    </main>
+    <div className="mx-auto w-full max-w-lg flex-1">
+      <ConsentFlow
+        token={token}
+        shopName={shop?.name ?? ""}
+        formTitle={form.title}
+        shopAddress={shop?.address ?? ""}
+        shopPhone={shop?.phone ?? ""}
+        content={content}
+        defaultName={customer?.name ?? ""}
+      />
+    </div>
   );
 }
 

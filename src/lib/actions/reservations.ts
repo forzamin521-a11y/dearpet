@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthContext, hasPermission } from "@/lib/auth";
 import { sendAlimtalk, type AlimtalkContext } from "@/lib/messaging/send";
 import { STATUS_ALIMTALK } from "@/lib/constants";
+import { getAppUrl } from "@/lib/site";
 import type { ActionResult } from "./auth";
 import type { AlimtalkKind, ReservationStatus, SaleItem } from "@/lib/types";
 
@@ -331,8 +332,7 @@ async function createConsentSubmission(
     .single();
 
   if (!data) return null;
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-  return `${base}/consent/${data.token}`;
+  return `${getAppUrl()}/consent/${data.token}`;
 }
 
 export async function updateReservation(
