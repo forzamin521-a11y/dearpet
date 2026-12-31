@@ -29,6 +29,7 @@ import { saveDailyMemo } from "@/lib/actions/reservations";
 import { formatKoreanDate, toDateString, todayString } from "@/lib/time";
 import type { ReservationFull } from "@/lib/data/reservations";
 import type { BoxSettings, ConsentForm, Profile, Service } from "@/lib/types";
+import { QuickLookup } from "./quick-lookup";
 import { DayGrid } from "./day-grid";
 import { WeekGrid } from "./week-grid";
 import { ReservationModal, type ModalPrefill } from "./reservation-modal";
@@ -82,8 +83,8 @@ export function ReservationsView(props: ReservationsViewProps) {
   const [detailTarget, setDetailTarget] = useState<ReservationFull | null>(
     null
   );
-  // "오늘" 버튼을 누를 때마다 증가 — 이미 오늘 기준이어도 주간뷰를 맨 왼쪽으로 되돌린다
-  const [scrollResetKey, setScrollResetKey] = useState(0);
+  // 주간뷰에서 맨 왼쪽으로 옮길 날짜 (같은 날짜를 다시 눌러도 동작하도록 key를 증가시킨다)
+  const [focusDay, setFocusDay] = useState({ date: props.date, key: 0 });
   const [mobileCalOpen, setMobileCalOpen] = useState(false);
 
   // 일간 캘린더에서 숨긴 담당자 열 (뷰 전용, 브라우저별 저장)
@@ -135,22 +136,10 @@ export function ReservationsView(props: ReservationsViewProps) {
     navigate(toDateString(d));
   };
 
-  const goToday = () => {
-    setScrollResetKey((k) => k + 1);
-    navigate(todayString());
-  };
-
-  // 주간뷰는 오늘부터 보여주는 것이 기본. 단, 일주일보다 뒤의 날짜를 보고 있었다면
-  // 그 날짜가 화면에서 사라지지 않도록 그 날짜부터 보여준다.
-  const changeView = (view: string) => {
-    if (view !== "week") return navigate(optimistic.date, view);
-    const today = todayString();
-    const lastDay = new Date(`${today}T00:00:00`);
-    lastDay.setDate(lastDay.getDate() + 6);
-    navigate(
-      optimistic.date > toDateString(lastDay) ? optimistic.date : today,
-      view
-    );
+  /** 날짜로 이동하고, 주간뷰면 그 날짜 칸을 맨 왼쪽으로 스크롤한다 */
+  const goToDate = (date: string) => {
+    setFocusDay((prev) => ({ date, key: prev.key + 1 }));
+    navigate(date);
   };
 
   const saveMemoIfChanged = () => {
@@ -183,7 +172,7 @@ export function ReservationsView(props: ReservationsViewProps) {
         <Calendar
           mode="single"
           selected={selectedDate}
-          onSelect={(d) => d && navigate(toDateString(d))}
+          onSelect={(d) => d && goToDate(toDateString(d))}
           className="rounded-xl border"
         />
         <div className="space-y-2">
@@ -228,7 +217,7 @@ export function ReservationsView(props: ReservationsViewProps) {
                   selected={selectedDate}
                   onSelect={(d) => {
                     if (d) {
-                      navigate(toDateString(d));
+                      goToDate(toDateString(d));
                       setMobileCalOpen(false);
                     }
                   }}
@@ -246,7 +235,7 @@ export function ReservationsView(props: ReservationsViewProps) {
             <Button
               size="sm"
               variant="outline"
-              onClick={goToday}
+              onClick={() => goToDate(todayString())}
             >
               오늘
             </Button>
@@ -290,7 +279,7 @@ export function ReservationsView(props: ReservationsViewProps) {
             </Button>
             <Select
               value={optimistic.view}
-              onValueChange={changeView}
+              onValueChange={(v) => navigate(optimistic.date, v)}
             >
               <SelectTrigger size="sm" className="w-24">
                 <SelectValue />
@@ -329,7 +318,7 @@ export function ReservationsView(props: ReservationsViewProps) {
           ) : (
             <WeekGrid
               date={props.date}
-              scrollResetKey={scrollResetKey}
+              focusDay={focusDay}
               openTime={props.openTime}
               closeTime={props.closeTime}
               boxSettings={props.boxSettings}
@@ -344,6 +333,7 @@ export function ReservationsView(props: ReservationsViewProps) {
             />
           )}
         </div>
+        <QuickLookup />
       </div>
 
       {/* 신규/수정 모달 */}

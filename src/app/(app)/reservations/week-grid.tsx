@@ -8,7 +8,7 @@ import {
   kstDateString,
   minutesToTime,
   timeToMinutes,
-  toDateString,
+  weekDays,
 } from "@/lib/time";
 import type { ReservationFull } from "@/lib/data/reservations";
 import type { BoxSettings, Profile } from "@/lib/types";
@@ -18,12 +18,14 @@ import { PX_PER_MIN, ReservationBox } from "./day-grid";
 const DAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 /** 요일당 담당자 1열 너비 — 일간뷰처럼 옆으로 스크롤해서 여러 날을 이어 보게 고정폭으로 둔다 */
 const COLUMN_WIDTH = 144;
+/** 왼쪽 고정 시간축 너비(w-14, 56px) — 스크롤 위치 계산에 필요 */
+const AXIS_WIDTH = 56;
 
 interface WeekGridProps {
-  /** 맨 왼쪽에 놓이는 기준일 — 여기서부터 7일을 보여준다 */
+  /** 이 날짜가 속한 주(일~토)를 보여준다 */
   date: string;
-  /** 값이 바뀌면 가로 스크롤을 맨 왼쪽(기준일)으로 되돌린다 */
-  scrollResetKey: number;
+  /** key가 바뀌면 해당 날짜 칸이 맨 왼쪽에 오도록 가로 스크롤한다 ("오늘" 버튼·달력 선택) */
+  focusDay: { date: string; key: number };
   openTime: string;
   closeTime: string;
   boxSettings: BoxSettings;
@@ -35,10 +37,10 @@ interface WeekGridProps {
   onReservationClick: (reservation: ReservationFull) => void;
 }
 
-/** 주간뷰(기준일부터 7일) — 일간뷰와 같은 시간축 그리드를 요일 수만큼 옆으로 이어 붙여, 스크롤하며 빈 시간을 바로 확인할 수 있게 한다 */
+/** 주간뷰(일~토) — 일간뷰와 같은 시간축 그리드를 요일 수만큼 옆으로 이어 붙여, 스크롤하며 빈 시간을 바로 확인할 수 있게 한다 */
 export function WeekGrid({
   date,
-  scrollResetKey,
+  focusDay,
   openTime,
   closeTime,
   boxSettings,
@@ -49,19 +51,39 @@ export function WeekGrid({
   onDayClick,
   onReservationClick,
 }: WeekGridProps) {
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(`${date}T00:00:00`);
-    d.setDate(d.getDate() + i);
-    return toDateString(d);
-  });
+  const days = weekDays(date);
+  const weekStart = days[0];
 
   const today = kstDateString();
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // 기준일이 바뀌거나 "오늘"을 누르면 기준일(맨 왼쪽 칸)이 바로 보이도록 되돌린다.
+  const handledFocusKey = useRef(focusDay.key);
+  const shownWeek = useRef(weekStart);
+
+  // 주가 바뀌면 일요일부터 보여주고, "오늘"을 누르거나 달력에서 날짜를 고르면 그 날짜 칸을
+  // 고정 시간축 바로 옆(맨 왼쪽)으로 옮긴다. 다른 주로 이동하는 중이면 그 주가 그려진 뒤 처리한다.
   useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollLeft = 0;
-  }, [date, scrollResetKey]);
+    const scrollEl = scrollRef.current;
+    if (!scrollEl) return;
+    if (focusDay.key !== handledFocusKey.current) {
+      const dayEl = scrollEl.querySelector<HTMLElement>(
+        `[data-day="${focusDay.date}"]`
+      );
+      if (dayEl) {
+        handledFocusKey.current = focusDay.key;
+        shownWeek.current = weekStart;
+        scrollEl.scrollLeft +=
+          dayEl.getBoundingClientRect().left -
+          scrollEl.getBoundingClientRect().left -
+          AXIS_WIDTH;
+        return;
+      }
+    }
+    if (shownWeek.current !== weekStart) {
+      shownWeek.current = weekStart;
+      scrollEl.scrollLeft = 0;
+    }
+  }, [weekStart, focusDay]);
 
   const startMin = timeToMinutes(openTime);
   // 마감시간을 넘겨 끝나는 예약이 한 주 중 하루라도 있으면 그만큼 전체 그리드를 늘린다.
@@ -114,6 +136,7 @@ export function WeekGrid({
         return (
           <div
             key={day}
+            data-day={day}
             className={cn(
               "border-r-2",
               i === days.length - 1 && "border-r-0"

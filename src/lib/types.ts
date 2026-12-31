@@ -98,6 +98,26 @@ export interface Pet {
   created_at: string;
 }
 
+/** 고객 상세·수정과 빠른조회에 필요한 최소 고객 정보 */
+export type CustomerProfile = Pick<
+  Customer,
+  "id" | "name" | "phones" | "memo" | "alimtalk_opt_in"
+> & {
+  pets: Array<
+    Pick<
+      Pet,
+      | "id"
+      | "name"
+      | "species"
+      | "breed"
+      | "weight_kg"
+      | "age_years"
+      | "marking"
+      | "memo"
+    >
+  >;
+};
+
 /** 미용 서비스 (예: 목욕 30분, 전체미용 2시간) — 가격은 완료 시 매출 등록에서 입력 */
 export interface Service {
   id: string;

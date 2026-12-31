@@ -153,10 +153,10 @@ export function CustomersView({
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <div className="relative max-w-sm flex-1">
+    <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6">
+      <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 xl:flex-1">
+          <div className="relative w-full sm:w-auto sm:max-w-sm sm:flex-1">
             <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="pl-8 pr-8"
@@ -196,7 +196,7 @@ export function CustomersView({
             </Select>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-3 gap-2 max-sm:[&>button]:px-1 sm:flex sm:items-center">
           <BulkUpload />
           <Button onClick={() => setCreateOpen(true)}>
             <UserPlus /> 고객 등록

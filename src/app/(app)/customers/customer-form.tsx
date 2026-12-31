@@ -19,7 +19,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { CustomerInput, PetInput } from "@/lib/actions/customers";
 import { formatPhoneNumber } from "@/lib/phone";
-import type { CustomerWithPets } from "./page";
+import type { CustomerProfile } from "@/lib/types";
 
 export interface CustomerFormValues {
   customer: CustomerInput;
@@ -42,7 +42,7 @@ export function CustomerForm({
   pending,
   submitLabel,
 }: {
-  initial?: CustomerWithPets;
+  initial?: CustomerProfile;
   onSubmit: (values: CustomerFormValues) => void;
   pending: boolean;
   submitLabel: string;

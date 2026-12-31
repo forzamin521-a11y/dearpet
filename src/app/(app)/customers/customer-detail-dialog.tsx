@@ -19,9 +19,9 @@ import {
 } from "@/components/ui/table";
 import { ALIMTALK_KIND_LABEL, RESERVATION_STATUS } from "@/lib/constants";
 import { formatKoreanTime } from "@/lib/time";
-import type { AlimtalkKind } from "@/lib/types";
+import type { AlimtalkKind, CustomerProfile } from "@/lib/types";
 import { CustomerForm, type CustomerFormValues } from "./customer-form";
-import type { CustomerWithPets, VisitCounts } from "./page";
+import type { VisitCounts } from "./page";
 
 const DAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -94,17 +94,19 @@ function ReservationTable({
 
 export function CustomerDetailDialog({
   customer,
-  counts,
+  counts: knownCounts,
   pending,
   onUpdate,
   onDelete,
   onClose,
 }: {
-  customer: CustomerWithPets;
-  counts: VisitCounts | undefined;
+  customer: CustomerProfile;
+  /** 없으면 상세 조회 결과의 집계를 쓴다 */
+  counts?: VisitCounts;
   pending: boolean;
   onUpdate: (values: CustomerFormValues) => void;
-  onDelete: () => void;
+  /** 없으면 삭제 버튼을 숨긴다 */
+  onDelete?: () => void;
   onClose: () => void;
 }) {
   const [detail, setDetail] = useState<CustomerDetail | null>(null);
@@ -120,6 +122,7 @@ export function CustomerDetailDialog({
     };
   }, [customer.id]);
 
+  const counts = knownCounts ?? detail?.counts;
   const salesTotal = (detail?.sales ?? []).reduce((sum, s) => sum + s.totalAmount, 0);
   const salesCount = detail?.sales.length ?? 0;
 
@@ -161,8 +164,11 @@ export function CustomerDetailDialog({
                     <div className="flex gap-3">
                       <dt className="w-16 shrink-0 text-muted-foreground">방문</dt>
                       <dd>
-                        완료 {counts?.completed ?? 0}회 · 취소 {counts?.canceled ?? 0}
-                        회 · 노쇼 {counts?.no_show ?? 0}회
+                        {counts
+                          ? `완료 ${counts.completed}회 · 취소 ${counts.canceled}회 · 노쇼 ${counts.no_show}회`
+                          : detail
+                            ? "-"
+                            : "불러오는 중..."}
                       </dd>
                     </div>
                     <div className="flex gap-3">
@@ -310,13 +316,15 @@ export function CustomerDetailDialog({
                 pending={pending}
                 submitLabel="수정 저장"
               />
-              <Button
-                variant="outline"
-                className="w-full text-destructive"
-                onClick={onDelete}
-              >
-                고객 삭제
-              </Button>
+              {onDelete && (
+                <Button
+                  variant="outline"
+                  className="w-full text-destructive"
+                  onClick={onDelete}
+                >
+                  고객 삭제
+                </Button>
+              )}
             </div>
           </TabsContent>
 

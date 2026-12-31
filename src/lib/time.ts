@@ -36,6 +36,15 @@ export function toDateString(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/** 해당 날짜가 속한 주의 7일 (일요일 ~ 토요일) */
+export function weekDays(dateStr: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(`${dateStr}T00:00:00`);
+    d.setDate(d.getDate() - d.getDay() + i);
+    return toDateString(d);
+  });
+}
+
 /** 오늘 날짜 "YYYY-MM-DD" */
 export function todayString(): string {
   return toDateString(new Date());

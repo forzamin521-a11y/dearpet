@@ -220,6 +220,7 @@ export interface CustomerDetail {
   sales: CustomerDetailSale[];
   alimtalkLogs: CustomerDetailAlimtalk[];
   consents: CustomerDetailConsent[];
+  counts?: { completed: number; canceled: number; no_show: number };
 }
 
 /** 고객 상세 모달용: 보유/과거 예약, 매출, 알림톡 발송 이력 */
@@ -239,7 +240,7 @@ export async function getCustomerDetail(
   const supabase = await createClient();
   const today = kstDateString();
 
-  const [resvRes, salesRes, logsRes, consentRes] = await Promise.all([
+  const [resvRes, salesRes, logsRes, consentRes, statusRes] = await Promise.all([
     supabase
       .from("reservations")
       .select(
@@ -278,7 +279,15 @@ export async function getCustomerDetail(
       .eq("customer_id", customerId)
       .order("created_at", { ascending: false })
       .limit(30),
+    supabase
+      .from("reservations")
+      .select("status")
+      .eq("shop_id", ctx.shop!.id)
+      .eq("customer_id", customerId)
+      .in("status", ["completed", "canceled", "no_show"]),
   ]);
+  const countStatus = (status: string) =>
+    (statusRes.data ?? []).filter((r) => r.status === status).length;
 
   type ResvRow = {
     id: string;
@@ -329,6 +338,13 @@ export async function getCustomerDetail(
   };
 
   return {
+    counts: statusRes.error
+      ? undefined
+      : {
+          completed: countStatus("completed"),
+          canceled: countStatus("canceled"),
+          no_show: countStatus("no_show"),
+        },
     upcoming: reservations
       .filter((r) => r.date >= today && !["canceled", "no_show", "completed"].includes(r.status))
       .reverse(),

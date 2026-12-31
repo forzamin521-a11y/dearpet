@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext, hasPermission } from "@/lib/auth";
 import { getReservations } from "@/lib/data/reservations";
-import { kstDateString, nowMs, toDateString } from "@/lib/time";
+import { kstDateString, nowMs, weekDays } from "@/lib/time";
 import type { ConsentForm, Profile, Service } from "@/lib/types";
 import { RefreshIfStale } from "@/components/refresh-if-stale";
 import { ReservationsView } from "./reservations-view";
@@ -24,18 +24,19 @@ export default async function ReservationsPage({
     : kstDateString();
   const view = params.view === "day" ? "day" : "week";
 
-  // 조회 범위: 일간이면 해당일, 주간이면 기준일부터 7일
+  // 조회 범위: 일간이면 해당일, 주간이면 그 주의 일~토
+  let fromDate = date;
   let toDate = date;
   if (view === "week") {
-    const end = new Date(`${date}T00:00:00`);
-    end.setDate(end.getDate() + 6);
-    toDate = toDateString(end);
+    const days = weekDays(date);
+    fromDate = days[0];
+    toDate = days[6];
   }
 
   const supabase = await createClient();
   const [reservations, staffRes, servicesRes, formsRes, memoRes] =
     await Promise.all([
-      getReservations(shop.id, date, toDate),
+      getReservations(shop.id, fromDate, toDate),
       supabase
         .from("profiles")
         .select("*")
