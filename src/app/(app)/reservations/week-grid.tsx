@@ -20,6 +20,69 @@ const DAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 const COLUMN_WIDTH = 144;
 /** 왼쪽 고정 시간축 너비(w-14, 56px) — 스크롤 위치 계산에 필요 */
 const AXIS_WIDTH = 56;
+/** 이만큼 옆으로 움직여야 드래그로 본다 — 그보다 작으면 평소처럼 클릭 */
+const DRAG_THRESHOLD = 5;
+
+/** PC에서 마우스로 누른 채 옆으로 끌면 가로로 스크롤한다 (터치는 브라우저 기본 스크롤을 쓴다) */
+function useDragScroll(ref: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let start: { x: number; scrollLeft: number } | null = null;
+    let dragging = false;
+    let clickTimer: ReturnType<typeof setTimeout> | undefined;
+
+    // 끌고 나서 손을 뗄 때 예약 등록/상세 창이 열리지 않게 그 클릭 한 번만 막는다
+    const blockClick = (e: MouseEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    const unblockClick = () =>
+      window.removeEventListener("click", blockClick, true);
+
+    const stop = () => {
+      start = null;
+      dragging = false;
+      delete el.dataset.dragging;
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    const onMove = (e: MouseEvent) => {
+      // 창 밖에서 버튼을 뗀 경우
+      if (!start || e.buttons === 0) return stop();
+      const dx = e.clientX - start.x;
+      if (!dragging) {
+        if (Math.abs(dx) < DRAG_THRESHOLD) return;
+        dragging = true;
+        el.dataset.dragging = "true";
+      }
+      el.scrollLeft = start.scrollLeft - dx;
+    };
+    const onUp = () => {
+      if (dragging) {
+        window.addEventListener("click", blockClick, true);
+        clickTimer = setTimeout(unblockClick, 0);
+      }
+      stop();
+    };
+    const onDown = (e: MouseEvent) => {
+      // 왼쪽 버튼만. target이 el 자신이면 스크롤바를 잡은 것이다
+      if (e.button !== 0 || e.target === el) return;
+      if (el.scrollWidth <= el.clientWidth) return;
+      start = { x: e.clientX, scrollLeft: el.scrollLeft };
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    };
+
+    el.addEventListener("mousedown", onDown);
+    return () => {
+      el.removeEventListener("mousedown", onDown);
+      clearTimeout(clickTimer);
+      unblockClick();
+      stop();
+    };
+  }, [ref]);
+}
 
 interface WeekGridProps {
   /** 이 날짜가 속한 주(일~토)를 보여준다 */
@@ -56,6 +119,7 @@ export function WeekGrid({
 
   const today = kstDateString();
   const scrollRef = useRef<HTMLDivElement>(null);
+  useDragScroll(scrollRef);
 
   const handledFocusKey = useRef(focusDay.key);
   const shownWeek = useRef(weekStart);
@@ -104,7 +168,10 @@ export function WeekGrid({
     // 가로/세로 스크롤을 이 박스 안에서만 가둔다. 높이(h-full)까지 화면에 보이는 만큼으로
     // 제한해야 가로 스크롤바가 (내용 전체 높이 맨 아래가 아니라) 지금 보이는 화면 바로 아래에
     // 생겨서, 아래로 스크롤하지 않고도 바로 옆으로 이동할 수 있다.
-    <div ref={scrollRef} className="calendar-scroll h-full w-full overflow-auto">
+    <div
+      ref={scrollRef}
+      className="calendar-scroll h-full w-full overflow-auto select-none data-dragging:cursor-grabbing data-dragging:**:cursor-grabbing"
+    >
       <div className="flex min-w-fit">
       {/* 시간축 (전체 요일 공용, 스크롤해도 왼쪽에 고정) */}
       <div className="sticky left-0 z-20 w-14 shrink-0 border-r bg-background">

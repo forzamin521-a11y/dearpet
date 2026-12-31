@@ -217,7 +217,8 @@ export function SalesView({
       </div>
 
       {/* 요약 */}
-      <Card>
+      {/* 목록이 길어도 요약 카드가 눌려 합계가 잘리지 않게 shrink-0 */}
+      <Card className="shrink-0">
         <CardContent className="flex flex-col items-center gap-6 py-6 md:flex-row">
           {totals.all > 0 ? (
             <ChartContainer config={chartConfig} className="h-44 w-44 shrink-0">

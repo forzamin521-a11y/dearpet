@@ -303,7 +303,7 @@ export function ShopDetailView({
       </div>
 
       {/* 연동 계정 */}
-      <Card>
+      <Card className="shrink-0">
         <CardContent className="pt-6">
           <p className="mb-1 text-sm font-semibold">연동 계정 ({staff.length}명)</p>
           <p className="mb-3 text-xs text-muted-foreground">

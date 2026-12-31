@@ -169,7 +169,7 @@ export function OverviewView({
       </div>
 
       {/* 매장별 매출 차트 */}
-      <Card>
+      <Card className="shrink-0">
         <CardContent className="pt-6">
           <p className="mb-3 text-sm font-semibold">
             매장별 매출 TOP {chartData.length} ({label})
