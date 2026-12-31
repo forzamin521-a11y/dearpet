@@ -21,6 +21,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 interface AppSidebarProps {
@@ -39,6 +40,9 @@ export function AppSidebar({
   isOwner,
 }: AppSidebarProps) {
   const pathname = usePathname();
+  // 모바일에서는 메뉴를 누르면 덮고 있던 사이드바를 바로 닫는다
+  const { setOpenMobile } = useSidebar();
+  const closeMobile = () => setOpenMobile(false);
 
   const items = [
     { title: "예약", href: "/reservations", icon: CalendarDays, show: true },
@@ -70,7 +74,11 @@ export function AppSidebar({
                     tooltip={item.title}
                     className="h-10"
                   >
-                    <Link href={item.href}>
+                    <Link
+                      href={item.href === "/settings" ? "/settings/shop" : item.href}
+                      prefetch
+                      onClick={closeMobile}
+                    >
                       <item.icon />
                       <span>{item.title}</span>
                     </Link>
@@ -95,7 +103,7 @@ export function AppSidebar({
               isActive={pathname.startsWith("/account")}
               tooltip="비밀번호 변경"
             >
-              <Link href="/account">
+              <Link href="/account" onClick={closeMobile}>
                 <KeyRound />
                 <span>비밀번호 변경</span>
               </Link>

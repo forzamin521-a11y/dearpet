@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth";
 import type { Customer, Pet } from "@/lib/types";
+import { RefreshIfStale } from "@/components/refresh-if-stale";
+import { nowMs } from "@/lib/time";
 import { CustomersView } from "./customers-view";
 
 export const metadata: Metadata = { title: "고객 관리" };
@@ -61,14 +63,17 @@ export default async function CustomersPage({
   const total = Number(customers[0]?.total_count ?? 0);
 
   return (
-    <CustomersView
-      customers={customers}
-      total={total}
-      page={currentPage}
-      pageSize={PAGE_SIZE}
-      initialQuery={q ?? ""}
-      initialFilter={activeFilter}
-      initialMonths={inactiveMonths}
-    />
+    <>
+      <RefreshIfStale renderedAt={nowMs()} />
+      <CustomersView
+        customers={customers}
+        total={total}
+        page={currentPage}
+        pageSize={PAGE_SIZE}
+        initialQuery={q ?? ""}
+        initialFilter={activeFilter}
+        initialMonths={inactiveMonths}
+      />
+    </>
   );
 }

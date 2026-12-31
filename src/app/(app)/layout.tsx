@@ -3,6 +3,7 @@ import { getAuthContext, hasPermission } from "@/lib/auth";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppSidebar } from "@/components/app-sidebar";
+import { RoutePrefetcher } from "@/components/route-prefetcher";
 import { AppHeader } from "@/components/app-header";
 
 export default async function AppLayout({
@@ -35,6 +36,7 @@ export default async function AppLayout({
         />
         <SidebarInset className="flex min-h-svh min-w-0 flex-col overflow-hidden">
           <AppHeader />
+          <RoutePrefetcher canStats={canStats} />
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             {children}
           </div>

@@ -25,10 +25,9 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  // getUser()가 세션 토큰을 갱신하므로 반드시 호출해야 한다
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims()가 만료된 세션 토큰을 갱신하고 서명을 검증하므로 반드시 호출해야 한다.
+  // (getUser()와 달리 매 요청마다 인증 서버에 왕복하지 않는다)
+  const { data: auth } = await supabase.auth.getClaims();
 
   const { pathname } = request.nextUrl;
 
@@ -39,7 +38,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/consent") || // 고객용 동의서 서명 페이지
     pathname.startsWith("/auth");
 
-  if (!user && !isPublicPath) {
+  if (!auth?.claims && !isPublicPath) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

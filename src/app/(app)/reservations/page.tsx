@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext, hasPermission } from "@/lib/auth";
 import { getReservations } from "@/lib/data/reservations";
-import { todayString, toDateString } from "@/lib/time";
+import { kstDateString, nowMs, toDateString } from "@/lib/time";
 import type { ConsentForm, Profile, Service } from "@/lib/types";
+import { RefreshIfStale } from "@/components/refresh-if-stale";
 import { ReservationsView } from "./reservations-view";
 
 export const metadata: Metadata = { title: "예약" };
@@ -20,26 +21,21 @@ export default async function ReservationsPage({
   const params = await searchParams;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date ?? "")
     ? params.date!
-    : todayString();
-  const view = params.view === "week" ? "week" : "day";
+    : kstDateString();
+  const view = params.view === "day" ? "day" : "week";
 
-  // 조회 범위: 일간이면 해당일, 주간이면 일~토
-  let fromDate = date;
+  // 조회 범위: 일간이면 해당일, 주간이면 기준일부터 7일
   let toDate = date;
   if (view === "week") {
-    const base = new Date(`${date}T00:00:00`);
-    const start = new Date(base);
-    start.setDate(base.getDate() - base.getDay());
-    const end = new Date(start);
-    end.setDate(start.getDate() + 6);
-    fromDate = toDateString(start);
+    const end = new Date(`${date}T00:00:00`);
+    end.setDate(end.getDate() + 6);
     toDate = toDateString(end);
   }
 
   const supabase = await createClient();
   const [reservations, staffRes, servicesRes, formsRes, memoRes] =
     await Promise.all([
-      getReservations(shop.id, fromDate, toDate),
+      getReservations(shop.id, date, toDate),
       supabase
         .from("profiles")
         .select("*")
@@ -67,24 +63,27 @@ export default async function ReservationsPage({
     ]);
 
   return (
-    <ReservationsView
-      shopName={shop.name}
-      openTime={String(shop.open_time).slice(0, 5)}
-      closeTime={String(shop.close_time).slice(0, 5)}
-      boxSettings={shop.box_settings}
-      date={date}
-      view={view}
-      reservations={reservations}
-      staff={(staffRes.data ?? []) as Profile[]}
-      services={(servicesRes.data ?? []) as Service[]}
-      consentForms={(formsRes.data ?? []) as ConsentForm[]}
-      dailyMemo={memoRes.data?.memo ?? ""}
-      permissions={{
-        create: hasPermission(profile, "create"),
-        update: hasPermission(profile, "update"),
-        cancel: hasPermission(profile, "cancel"),
-        delete: hasPermission(profile, "delete"),
-      }}
-    />
+    <>
+      <RefreshIfStale renderedAt={nowMs()} />
+      <ReservationsView
+        shopName={shop.name}
+        openTime={String(shop.open_time).slice(0, 5)}
+        closeTime={String(shop.close_time).slice(0, 5)}
+        boxSettings={shop.box_settings}
+        date={date}
+        view={view}
+        reservations={reservations}
+        staff={(staffRes.data ?? []) as Profile[]}
+        services={(servicesRes.data ?? []) as Service[]}
+        consentForms={(formsRes.data ?? []) as ConsentForm[]}
+        dailyMemo={memoRes.data?.memo ?? ""}
+        permissions={{
+          create: hasPermission(profile, "create"),
+          update: hasPermission(profile, "update"),
+          cancel: hasPermission(profile, "cancel"),
+          delete: hasPermission(profile, "delete"),
+        }}
+      />
+    </>
   );
 }

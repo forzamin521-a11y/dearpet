@@ -52,6 +52,11 @@ export function kstDateString(offsetDays = 0): string {
   return kst.toISOString().slice(0, 10);
 }
 
+/** 현재 시각(ms) */
+export function nowMs(): number {
+  return Date.now();
+}
+
 /** 현재 KST 기준 "YYYY-MM" */
 export function currentMonthKst(): string {
   return kstDateString().slice(0, 7);

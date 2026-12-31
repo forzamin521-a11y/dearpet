@@ -14,10 +14,14 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 export function AdminSidebar({ name }: { name: string }) {
   const pathname = usePathname();
+  // 모바일에서는 메뉴를 누르면 덮고 있던 사이드바를 바로 닫는다
+  const { setOpenMobile } = useSidebar();
+  const closeMobile = () => setOpenMobile(false);
 
   const items = [
     { title: "개요", href: "/admin/overview", icon: LayoutDashboard },
@@ -47,7 +51,7 @@ export function AdminSidebar({ name }: { name: string }) {
                     tooltip={item.title}
                     className="h-10"
                   >
-                    <Link href={item.href}>
+                    <Link href={item.href} onClick={closeMobile}>
                       <item.icon />
                       <span>{item.title}</span>
                     </Link>
@@ -72,7 +76,7 @@ export function AdminSidebar({ name }: { name: string }) {
               isActive={pathname.startsWith("/admin/account")}
               tooltip="비밀번호 변경"
             >
-              <Link href="/admin/account">
+              <Link href="/admin/account" onClick={closeMobile}>
                 <KeyRound />
                 <span>비밀번호 변경</span>
               </Link>

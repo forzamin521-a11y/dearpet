@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext, hasPermission } from "@/lib/auth";
-import { todayString } from "@/lib/time";
+import { kstDateString, nowMs } from "@/lib/time";
 import type { Customer, Profile, Sale } from "@/lib/types";
+import { RefreshIfStale } from "@/components/refresh-if-stale";
 import { SalesView } from "./sales-view";
 
 export const metadata: Metadata = { title: "매출 통계" };
@@ -24,8 +25,8 @@ export default async function SalesPage({
 
   const params = await searchParams;
   const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
-  const from = isDate(params.from) ? params.from! : todayString();
-  const to = isDate(params.to) ? params.to! : todayString();
+  const from = isDate(params.from) ? params.from! : kstDateString();
+  const to = isDate(params.to) ? params.to! : kstDateString();
   const staffFilter = params.staff ?? "all";
 
   const supabase = await createClient();
@@ -55,12 +56,15 @@ export default async function SalesPage({
   ]);
 
   return (
-    <SalesView
-      sales={(sales ?? []) as unknown as SaleWithRelations[]}
-      staff={(staff ?? []) as Profile[]}
-      from={from}
-      to={to}
-      staffFilter={staffFilter}
-    />
+    <>
+      <RefreshIfStale renderedAt={nowMs()} />
+      <SalesView
+        sales={(sales ?? []) as unknown as SaleWithRelations[]}
+        staff={(staff ?? []) as Profile[]}
+        from={from}
+        to={to}
+        staffFilter={staffFilter}
+      />
+    </>
   );
 }

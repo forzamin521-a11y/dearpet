@@ -565,5 +565,7 @@ export async function saveDailyMemo(
       { onConflict: "shop_id,date" }
     );
   if (error) return { ok: false, error: "메모 저장에 실패했습니다." };
+
+  revalidatePath("/reservations");
   return { ok: true };
 }
