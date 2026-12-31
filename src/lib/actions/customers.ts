@@ -262,7 +262,7 @@ export async function getCustomerDetail(
       .eq("shop_id", ctx.shop!.id)
       .eq("customer_id", customerId)
       .order("sale_date", { ascending: false })
-      .limit(30),
+      .limit(1000), // 총액·평균을 계산하므로 전부 가져온다
     supabase
       .from("alimtalk_logs")
       .select("id, created_at, kind, content, phone, status")

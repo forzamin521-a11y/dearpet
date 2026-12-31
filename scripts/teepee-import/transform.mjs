@@ -6,8 +6,24 @@
  * (마킹여부, 완전히 다른 개념)과 매칭되지 않아 항상 null로 둔다.
  */
 
+const breedKey = (name) => name.replace(/\(.*?\)/g, "").replace(/\s/g, "");
+
+/**
+ * teepee 품종 목록(GET /api/v1/shop/{shopId}/breeds) → Map(shopBreedSeq → 품종명).
+ * 고객 검색 응답의 shopBreedName은 항상 null이고 번호(shopBreedSeq)만 오기 때문에 필요하다.
+ * 띄어쓰기·괄호만 다른 품종은 DearPet 품종 목록(knownBreeds)의 표기로 통일한다.
+ */
+export function buildBreedMap(json, knownBreeds = []) {
+  const known = new Map(knownBreeds.map((name) => [breedKey(name), name]));
+  return new Map(
+    Object.values(json?.data ?? {})
+      .flat()
+      .map((b) => [b.shopBreedSeq, known.get(breedKey(b.name)) ?? b.name.trim()])
+  );
+}
+
 /** teepee 고객 1건 → { customer, pets } (state가 NORMAL이 아니면 null 반환) */
-export function transformCustomer(raw) {
+export function transformCustomer(raw, breedBySeq = new Map()) {
   if (raw.state !== "NORMAL") return null;
 
   const phones = [];
@@ -21,13 +37,13 @@ export function transformCustomer(raw) {
     .map((p) => {
       const weight = parseFloat(p.petWeight);
       const age =
-        typeof p.birthYear === "number"
+        typeof p.birthYear === "number" && p.birthYear > 1980 // 미입력은 0으로 온다
           ? new Date().getFullYear() - p.birthYear
           : null;
       return {
         name: (p.petName ?? "").trim(),
         species: p.petType === "CAT" ? "cat" : "dog",
-        breed: p.shopBreedName ?? "",
+        breed: p.shopBreedName || breedBySeq.get(p.shopBreedSeq) || "",
         weight_kg: Number.isFinite(weight) && weight > 0 ? weight : null,
         age_years: age,
         marking: null,
@@ -49,9 +65,9 @@ export function transformCustomer(raw) {
 }
 
 /** 검색 API 응답 전체(JSON) → 변환된 레코드 배열 (탈퇴 고객은 건너뜀) */
-export function transformSearchResponse(json) {
+export function transformSearchResponse(json, breedBySeq) {
   const rows = Array.isArray(json?.data) ? json.data : [];
-  return rows.map(transformCustomer).filter(Boolean);
+  return rows.map((row) => transformCustomer(row, breedBySeq)).filter(Boolean);
 }
 
 /**
@@ -112,4 +128,50 @@ export function transformReservationRecord(raw) {
 export function transformReservationHistory(json) {
   const rows = Array.isArray(json?.data?.reservations) ? json.data.reservations : [];
   return rows.map(transformReservationRecord).filter(Boolean);
+}
+
+/** 아직 진행 전인 teepee 예약(CONFIRMED) 1건 → 변환된 예약. 그 외 상태는 null */
+export function transformUpcomingReservation(raw) {
+  const cur = raw?.current;
+  if (cur?.status !== "CONFIRMED") return null;
+  const rec = transformReservationRecord({ current: { ...cur, status: "COMPLETED" } });
+  return rec && { ...rec, status: "reserved", customer: cur.customer };
+}
+
+const PAY_COLUMN = { CASH: "cash_amount", CARD: "card_amount", BANK: "transfer_amount" };
+
+/**
+ * teepee POST .../sales/statistics 응답의 매출 1건 → DearPet sales 행의 중간 표현.
+ * salesEntries[].price는 수량이 이미 곱해진 금액이다. 할인 등으로 항목 합과 총액이 다르면
+ * 차액을 "할인" 항목으로 넣어 항목 합 = 총액을 유지한다.
+ */
+export function transformSale(raw) {
+  const petNames = raw.pets.map((p) => p.petName.trim()).join(", ");
+  const items = raw.salesEntries.map((e) => ({
+    petName: petNames,
+    description: e.count > 1 ? `${e.salesItemName} x${e.count}` : e.salesItemName,
+    amount: e.price,
+  }));
+  const diff = raw.totalAmount - items.reduce((sum, i) => sum + i.amount, 0);
+  if (diff !== 0) {
+    items.push({ petName: "", description: diff < 0 ? "할인" : "기타", amount: diff });
+  }
+  const amounts = { cash_amount: 0, card_amount: 0, transfer_amount: 0 };
+  for (const pay of raw.payMethods) {
+    const column = PAY_COLUMN[pay.payType];
+    if (!column) throw new Error(`알 수 없는 결제수단: ${pay.payType}`);
+    amounts[column] += pay.payAmount;
+  }
+  return {
+    customerSeq: raw.customerSeq,
+    employeeName: raw.employees[0]?.employeeName ?? null,
+    row: {
+      sale_date: raw.salesDateTime.slice(0, 10),
+      items,
+      total_amount: raw.totalAmount,
+      ...amounts,
+      memo: raw.memo ?? "",
+      created_at: raw.regDateTime,
+    },
+  };
 }

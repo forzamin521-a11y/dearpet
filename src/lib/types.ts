@@ -195,7 +195,7 @@ export interface Reservation {
   created_by: string | null;
   created_at: string;
   updated_at: string;
-  /** teepee 등 외부 시스템에서 이관한 과거 예약이면 true — 캘린더엔 숨기고 통계/이력에만 반영 */
+  /** teepee 등 외부 시스템에서 이관한 예약이면 true — 끝난 예약은 캘린더에서 숨기고, 예정 예약은 보이되 자동 사전 안내 알림톡은 보내지 않는다 */
   imported: boolean;
 }
 

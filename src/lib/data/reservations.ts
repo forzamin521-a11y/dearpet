@@ -78,7 +78,8 @@ export async function getReservations(
     .from("reservations")
     .select(RESERVATION_SELECT)
     .eq("shop_id", shopId)
-    .eq("imported", false)
+    // 이관한 과거 이력은 숨기고, 이관한 예약 중 아직 진행 전/중인 것은 캘린더에 보여준다
+    .or("imported.eq.false,status.in.(reserved,arrived,finishing)")
     .gte("date", fromDate)
     .lte("date", toDate)
     .order("date")

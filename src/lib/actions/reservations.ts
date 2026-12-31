@@ -410,7 +410,12 @@ export async function updateReservationStatus(
   const supabase = await createClient();
   const { error } = await supabase
     .from("reservations")
-    .update({ status })
+    .update({
+      status,
+      // 이관한 예약도 여기서 처리하기 시작하면 일반 예약으로 취급한다
+      // (완료·취소 후에도 캘린더에 계속 보이도록)
+      ...(status !== "reserved" && { imported: false }),
+    })
     .eq("id", reservationId)
     .eq("shop_id", ctx.shop!.id);
   if (error) return { ok: false, error: "상태 변경에 실패했습니다." };

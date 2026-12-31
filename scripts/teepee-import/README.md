@@ -28,6 +28,10 @@ node scripts/teepee-import/run.mjs --shop-id=<대상 매장 uuid> --email=<teepe
 node scripts/teepee-import/run.mjs --shop-id=<대상 매장 uuid> --email=<teepee 이메일> --password=<teepee 비번> --with-history
 ```
 
+매출은 `--with-sales`, 오늘 이후 예정 예약은 `--with-upcoming`으로 함께 이관한다(둘 다 재실행해도
+이미 옮긴 것은 건너뛴다). 예정 예약도 `imported = true`로 저장되어 캘린더에는 보이지만 자동 사전
+안내 알림톡은 나가지 않는다. 직원이 도착·완료 등으로 상태를 바꾸면 일반 예약으로 바뀐다.
+
 `--with-history`는 `--email`/`--password` 로그인 모드에서만 동작한다(고객별 예약 이력
 API를 호출하려면 로그인 세션의 jwt가 필요해서 `--file` 모드로는 불가능하다). 이관된
 예약은 `reservations.imported = true`로 저장되어 **예약 캘린더에는 노출되지 않고**,
@@ -48,7 +52,7 @@ npx playwright install chromium
 `Network` 탭에서 저장해뒀다면 로그인 없이 파일로도 실행할 수 있습니다:
 
 ```sh
-node scripts/teepee-import/run.mjs --shop-id=<대상 매장 uuid> --file=<저장한 JSON 경로>
+node scripts/teepee-import/run.mjs --shop-id=<대상 매장 uuid> --file=<저장한 JSON 경로> --breeds-file=<품종 목록 JSON 경로>
 ```
 
 ## 동작
@@ -56,6 +60,9 @@ node scripts/teepee-import/run.mjs --shop-id=<대상 매장 uuid> --file=<저장
 - teepee `POST /api/v2/shop/{shopId}/customer/search` 응답을 그대로 받아
   탈퇴(`state !== "NORMAL"`) 고객·반려동물은 건너뜁니다.
 - 이미 같은 전화번호로 등록된 고객은 건너뜁니다(중복 방지, 재실행해도 안전).
+- 고객 검색 응답에는 품종 이름이 없고 번호(`shopBreedSeq`)만 옵니다. 이름은
+  `GET /api/v1/shop/{shopId}/breeds` 목록에서 찾아 넣습니다.
+- 이미 등록된 반려동물은 품종이 비어 있을 때만 전화번호+이름으로 찾아 채웁니다.
 - 옮겨지지 않는 값: teepee의 `isNeutral`(중성화 여부)은 DearPet의
   `pets.marking`(마킹여부)과 다른 개념이라 매칭하지 않고 비워둡니다.
 - 실행 후 신규 등록/중복 건너뜀/실패 건수를 요약 출력합니다.

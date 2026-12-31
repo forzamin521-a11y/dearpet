@@ -56,7 +56,9 @@ export async function GET(request: Request) {
        reservation_pets(pet:pets(name))`
     )
     .eq("date", tomorrow)
-    .eq("status", "reserved");
+    .eq("status", "reserved")
+    // 다른 서비스에서 옮겨온 예약에는 자동 안내를 보내지 않는다
+    .eq("imported", false);
   const reservations = (data ?? []) as unknown as ReservationRow[];
 
   // 이미 사전 안내를 보낸 예약 (크론 중복 실행 대비)
