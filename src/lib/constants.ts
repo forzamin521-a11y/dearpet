@@ -81,8 +81,21 @@ export const STATUS_ALIMTALK: Partial<Record<ReservationStatus, AlimtalkKind>> =
   no_show: "no_show",
 };
 
+/**
+ * 예약 상태를 바꾸는 데 필요한 권한 (이 중 하나만 있으면 된다).
+ * 방문·마무리·완료 같은 진행 처리는 예약을 등록하는 사람이 함께 하는 일이라 "예약 등록"으로도 가능하다.
+ * "예약 변경"은 시간·고객·서비스 등 예약 내용을 고치는 권한이다.
+ */
+export function permissionsForStatus(
+  status: ReservationStatus
+): Array<"create" | "update" | "cancel" | "delete"> {
+  if (status === "canceled") return ["cancel"];
+  if (status === "deleted") return ["delete"];
+  return ["create", "update"];
+}
+
 export const PERMISSION_LABEL: Record<string, string> = {
-  create: "예약 등록",
+  create: "예약 등록·완료 처리",
   update: "예약 변경",
   cancel: "예약 취소",
   delete: "예약 삭제",

@@ -198,6 +198,11 @@ async function teepeeApi({ jwt, teepeeShopId }, path, body) {
   return json.data;
 }
 
+/** 표시 이모지는 매장이 바꿀 수 있으므로 담당자는 글자만으로 맞춘다 ("원장님💜" → "원장님") */
+const staffKey = (label) => (label ?? "").replace(/[^\p{L}\p{N}]/gu, "");
+const buildStaffMap = (staff) =>
+  new Map((staff ?? []).map((s) => [staffKey(s.name), s.id]));
+
 /** teepee 고객 → DearPet 고객 찾기. 같은 번호를 여럿이 쓰면 호칭까지 맞는 고객만 고른다. */
 async function loadMatchers(supabase, shopId, teepeeCustomers) {
   const [customers, { data: staff, error }] = await Promise.all([
@@ -225,7 +230,7 @@ async function loadMatchers(supabase, shopId, teepeeCustomers) {
   const customerBySeq = new Map(
     teepeeCustomers.map((tc) => [tc.customerSeq, findCustomer(tc)])
   );
-  const staffIdByLabel = new Map((staff ?? []).map((s) => [`${s.name}${s.emoji}`, s.id]));
+  const staffIdByLabel = buildStaffMap(staff);
   return { findCustomer, customerBySeq, staffIdByLabel };
 }
 
@@ -288,7 +293,7 @@ async function importSales({ supabase, shopId, session, teepeeCustomers, dryRun,
       continue;
     }
     const customer = customerBySeq.get(sale.customerSeq) ?? null;
-    const staffId = staffIdByLabel.get(sale.employeeName) ?? null;
+    const staffId = staffIdByLabel.get(staffKey(sale.employeeName)) ?? null;
     if (!customer) noCustomer++;
     if (!staffId) {
       const label = sale.employeeName ?? "(없음)";
@@ -375,7 +380,7 @@ async function importUpcoming({ supabase, shopId, session, teepeeCustomers, dryR
       .map((name) => customer.pets.find((p) => p.name === name)?.id)
       .filter(Boolean);
     const serviceId = serviceIdByName.get(rec.serviceLabel) ?? null;
-    const staffId = staffIdByLabel.get(rec.employeeName) ?? null;
+    const staffId = staffIdByLabel.get(staffKey(rec.employeeName)) ?? null;
     console.log(
       `  ${label} · 반려동물 ${petIds.length}/${rec.petNames.length} · ` +
         `${rec.serviceLabel ?? "서비스 없음"}${rec.serviceLabel && !serviceId ? "(없는 서비스)" : ""} · ` +
@@ -450,11 +455,7 @@ async function importReservationHistory({
   }
   const serviceIdByName = new Map();
   for (const s of services ?? []) serviceIdByName.set(s.name.trim(), s.id);
-  const staffIdByLabel = new Map(); // "이름+이모지"와 이름만, 둘 다 키로 등록
-  for (const s of staff ?? []) {
-    staffIdByLabel.set(`${s.name}${s.emoji}`, s.id);
-    if (!staffIdByLabel.has(s.name)) staffIdByLabel.set(s.name, s.id);
-  }
+  const staffIdByLabel = buildStaffMap(staff);
 
   const targets = [];
   for (const tc of teepeeCustomers) {
@@ -541,7 +542,7 @@ async function importReservationHistory({
       }
       seenReservationSeqs.add(rec.sourceReservationSeq);
 
-      const staffId = (rec.employeeName && staffIdByLabel.get(rec.employeeName)) ?? null;
+      const staffId = staffIdByLabel.get(staffKey(rec.employeeName)) ?? null;
       const serviceId = await ensureServiceId(rec);
 
       const { data: reservation, error: rErr } = await supabase

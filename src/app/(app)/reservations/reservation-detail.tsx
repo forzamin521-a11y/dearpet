@@ -34,7 +34,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { RESERVATION_STATUS, SENIOR_PET_AGE } from "@/lib/constants";
+import {
+  permissionsForStatus,
+  RESERVATION_STATUS,
+  SENIOR_PET_AGE,
+} from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { formatKoreanDate, formatKoreanTime } from "@/lib/time";
 import type { ReservationFull } from "@/lib/data/reservations";
@@ -89,11 +93,8 @@ export function ReservationDetail({
 
   const hasSale = reservation.sales.length > 0;
 
-  const canChangeTo = (status: ReservationStatus): boolean => {
-    if (status === "canceled") return permissions.cancel;
-    if (status === "deleted") return permissions.delete;
-    return permissions.update;
-  };
+  const canChangeTo = (status: ReservationStatus): boolean =>
+    permissionsForStatus(status).some((perm) => permissions[perm]);
 
   const applyStatus = (
     status: ReservationStatus,

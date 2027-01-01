@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthContext, hasPermission } from "@/lib/auth";
 import { sendAlimtalk, type AlimtalkContext } from "@/lib/messaging/send";
-import { STATUS_ALIMTALK } from "@/lib/constants";
+import { permissionsForStatus, STATUS_ALIMTALK } from "@/lib/constants";
 import { getAppUrl } from "@/lib/site";
 import { formatPhoneNumber } from "@/lib/phone";
 import type { ActionResult } from "./auth";
@@ -401,14 +401,14 @@ export async function updateReservationStatus(
   const ctx = await requireShop();
   if (!ctx) return { ok: false, error: "로그인이 필요합니다." };
 
-  const needed =
-    status === "canceled" ? "cancel" : status === "deleted" ? "delete" : "update";
-  if (!hasPermission(ctx.profile!, needed)) {
+  const profile = ctx.profile!;
+  if (!permissionsForStatus(status).some((perm) => hasPermission(profile, perm))) {
     return { ok: false, error: "해당 상태로 변경할 권한이 없습니다." };
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase
+  // DB 정책(RLS)은 예약 행 수정을 "변경/취소" 권한에만 허용한다. 등록 권한만 있는 직원도
+  // 상태는 바꿀 수 있어야 하므로, 위에서 권한을 확인한 뒤 자기 매장 예약의 상태만 관리자 키로 바꾼다.
+  const { data: updated, error } = await createAdminClient()
     .from("reservations")
     .update({
       status,
@@ -417,8 +417,11 @@ export async function updateReservationStatus(
       ...(status !== "reserved" && { imported: false }),
     })
     .eq("id", reservationId)
-    .eq("shop_id", ctx.shop!.id);
-  if (error) return { ok: false, error: "상태 변경에 실패했습니다." };
+    .eq("shop_id", ctx.shop!.id)
+    .select("id");
+  if (error || updated.length === 0) {
+    return { ok: false, error: "상태 변경에 실패했습니다." };
+  }
 
   // 완료 → 매출 자동 등록
   if (status === "completed" && payment) {
