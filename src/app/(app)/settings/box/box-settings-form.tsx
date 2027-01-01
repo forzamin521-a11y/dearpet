@@ -12,7 +12,6 @@ import { Separator } from "@/components/ui/separator";
 import type { BoxSettings } from "@/lib/types";
 
 const FIELD_LABELS: Array<[keyof BoxSettings["fields"], string]> = [
-  ["customerName", "보호자 호칭"],
   ["time", "예약시간"],
   ["petName", "반려동물명"],
   ["breed", "품종"],

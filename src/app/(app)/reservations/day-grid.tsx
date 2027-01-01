@@ -265,6 +265,10 @@ export function DayGrid({
   );
 }
 
+/** 예약 박스 글자 한 줄 높이(text-xs, 16px)와 위아래 여백+테두리 — 메모 줄 수 계산에 쓴다 */
+const LINE_HEIGHT = 16;
+const BOX_PADDING = 14;
+
 export function ReservationBox({
   reservation,
   boxSettings,
@@ -289,11 +293,15 @@ export function ReservationBox({
 
   const start = formatKoreanTime(String(reservation.start_time).slice(0, 5));
   const end = formatKoreanTime(String(reservation.end_time).slice(0, 5));
+  // 칸이 좁아 오전/오후가 같으면 끝 시간에는 생략한다 ("오후 01:00~03:00")
+  const shortEnd = end.slice(0, 2) === start.slice(0, 2) ? end.slice(3) : end;
 
   // 30분 예약처럼 박스가 짧으면 줄 수를 줄여서 잘리지 않고 다 보이게 한다.
   const boxHeight = typeof style.height === "number" ? style.height : Infinity;
   const tiny = boxHeight < 44; // 대략 25분 이하
   const compact = boxHeight < 70; // 대략 40분 이하
+  const unpaid =
+    reservation.status === "completed" && reservation.sales.length === 0;
 
   /** 반려동물이 받는 서비스 (신규 services 우선, 구 상품>옵션 구조는 폴백) */
   const serviceLabel = (rp: ReservationFull["reservation_pets"][number]) =>
@@ -303,9 +311,46 @@ export function ReservationBox({
         ? `${rp.option.product?.emoji ?? ""}${rp.option.product?.name ?? ""}`
         : null;
 
+  const pets = reservation.reservation_pets;
+  // 맨 위 제목은 반려동물명(견종). 연결된 반려동물이 없는 예약만 고객 호칭으로 대신한다.
+  const titles =
+    fields.petName && pets.length > 0
+      ? pets.map(
+          (rp) =>
+            `${rp.pet?.name ?? ""}${
+              fields.breed && rp.pet?.breed ? ` (${rp.pet.breed})` : ""
+            }`
+        )
+      : [reservation.customer?.name || "고객"];
+
+  // 서비스가 모두 같으면 한 번만, 다르면 누가 무엇을 받는지 함께 적는다.
+  const services = fields.product
+    ? pets.flatMap((rp) => {
+        const label = serviceLabel(rp);
+        return label ? [{ label, petName: rp.pet?.name ?? "" }] : [];
+      })
+    : [];
+  const sameService =
+    services.length === pets.length &&
+    new Set(services.map((service) => service.label)).size === 1;
+  const serviceLines =
+    sameService || pets.length === 1
+      ? services.slice(0, 1).map((service) => service.label)
+      : services.map((service) => `${service.petName} ${service.label}`);
+
+  // 상세를 열지 않아도 보이도록, 남는 높이만큼 메모를 여러 줄로 보여준다.
+  const memo = fields.memo ? reservation.memo.trim() : "";
+  const usedLines =
+    titles.length + 1 + serviceLines.length + (unpaid ? 1 : 0);
+  const memoLines = Math.max(
+    1,
+    Math.floor((boxHeight - BOX_PADDING - usedLines * LINE_HEIGHT) / LINE_HEIGHT)
+  );
+
   return (
     <button
       type="button"
+      title={memo || undefined}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
@@ -313,7 +358,7 @@ export function ReservationBox({
       className={cn(
         "absolute inset-x-1 z-[5] overflow-hidden rounded-lg border text-left shadow-sm transition-shadow hover:shadow-md",
         tiny && "p-1 text-[10px] leading-tight",
-        compact && !tiny && "p-1 text-[11px] leading-tight",
+        compact && !tiny && "px-1 py-0.5 text-[11px] leading-tight",
         !compact && "p-1.5 text-xs",
         status.bg,
         status.border,
@@ -323,76 +368,68 @@ export function ReservationBox({
       )}
       style={style}
     >
-      {!tiny && !compact && (
-        <span
-          className={cn(
-            "mb-0.5 inline-block rounded px-1 py-px text-[10px] font-bold text-white",
-            status.dot
-          )}
-        >
-          {status.label}
-        </span>
-      )}
-      {!tiny &&
-        !compact &&
-        reservation.status === "completed" &&
-        reservation.sales.length === 0 && (
-          <span className="mb-0.5 ml-1 inline-block rounded bg-red-500 px-1 py-px text-[10px] font-bold text-white">
-            매출 미등록
-          </span>
-        )}
-
       {tiny ? (
-        // 아주 짧은 예약(대략 25분 이하): 한 줄에 상태색 점 + 고객명 + 시작시간만
+        // 아주 짧은 예약(대략 25분 이하): 한 줄에 상태색 점 + 이름 + 메모(없으면 시작시간)만
         <p className="truncate font-semibold">
           <span
             className={cn("mr-1 inline-block size-1.5 rounded-full", status.dot)}
           />
-          {fields.customerName && (reservation.customer?.name || "고객")}
-          {fields.time && ` · ${start}`}
+          {/* 자리가 없으니 메모가 있으면 견종은 뺀다 */}
+          {memo && fields.petName && pets.length > 0
+            ? pets.map((rp) => rp.pet?.name).join(", ")
+            : titles.join(", ")}
+          {fields.time && !memo && ` · ${start}`}
+          {memo && ` · 📝 ${memo}`}
         </p>
+      ) : compact ? (
+        <>
+          <p className="truncate font-semibold">{titles.join(", ")}</p>
+          <p className="truncate opacity-80">
+            {[fields.time && start, ...serviceLines].filter(Boolean).join(" · ")}
+          </p>
+          {memo && <p className="truncate font-medium">📝 {memo}</p>}
+        </>
       ) : (
         <>
-          {fields.customerName && (
-            <p className="truncate font-semibold">
-              {reservation.customer?.name || "고객"}
-              {compact && fields.time && (
-                <span className="ml-1 font-normal opacity-80">{start}</span>
+          {titles.map((title, i) => (
+            <p key={i} className="truncate font-semibold">
+              {title}
+            </p>
+          ))}
+          <p className="flex h-4 items-center gap-1">
+            <span
+              className={cn(
+                "shrink-0 rounded px-1 text-[10px] leading-[14px] font-bold text-white",
+                status.dot
               )}
+            >
+              {status.label}
+            </span>
+            {fields.time && (
+              <span className="truncate text-[11px] tracking-tight opacity-80">
+                {start}~{shortEnd}
+              </span>
+            )}
+          </p>
+          {unpaid && (
+            <p className="h-4">
+              <span className="inline-block rounded bg-red-500 px-1 text-[10px] leading-[14px] font-bold text-white">
+                매출 미등록
+              </span>
             </p>
           )}
-          {fields.time && !compact && (
-            <p className="truncate opacity-80">
-              {start} ~ {end}
+          {serviceLines.map((line, i) => (
+            <p key={i} className="truncate opacity-80">
+              {line}
             </p>
-          )}
-          {fields.petName &&
-            !compact &&
-            reservation.reservation_pets.map((rp) => {
-              const service = serviceLabel(rp);
-              return (
-                <div key={rp.id}>
-                  <p className="truncate">
-                    🐾 {rp.pet?.name}
-                    {fields.breed && rp.pet?.breed ? ` (${rp.pet.breed})` : ""}
-                  </p>
-                  {fields.product && service && (
-                    <p className="truncate pl-3 opacity-80">{service}</p>
-                  )}
-                </div>
-              );
-            })}
-          {fields.petName && compact && (
-            <p className="truncate opacity-90">
-              🐾{" "}
-              {reservation.reservation_pets
-                .map((rp) => rp.pet?.name)
-                .filter(Boolean)
-                .join(", ")}
+          ))}
+          {memo && (
+            <p
+              className="line-clamp-1 rounded bg-white/70 px-1 font-medium break-words"
+              style={{ WebkitLineClamp: memoLines }}
+            >
+              📝 {memo}
             </p>
-          )}
-          {fields.memo && !compact && reservation.memo && (
-            <p className="truncate opacity-70">📝 {reservation.memo}</p>
           )}
         </>
       )}
