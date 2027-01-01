@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { logout } from "@/lib/actions/auth";
+import { InstallApp } from "@/components/install-app";
 import {
   Sidebar,
   SidebarContent,
@@ -89,7 +90,7 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <SidebarMenu className="gap-1.5">
           <SidebarMenuItem>
             <div className="flex items-center gap-2 px-2 py-1 text-sm group-data-[collapsible=icon]:hidden">
@@ -97,6 +98,7 @@ export function AppSidebar({
               <span className="truncate font-medium">{userName}</span>
             </div>
           </SidebarMenuItem>
+          <InstallApp variant="sidebar" />
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild

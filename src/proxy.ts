@@ -10,9 +10,9 @@ export const config = {
     /*
      * 다음을 제외한 모든 경로에서 실행:
      * - _next/static, _next/image (정적 리소스)
-     * - favicon.ico, 이미지 파일
+     * - favicon.ico, manifest.webmanifest, 이미지 파일 (로그인 전에도 읽혀야 함)
      * - api/cron (Vercel Cron 호출 — 자체 CRON_SECRET 인증 사용)
      */
-    "/((?!_next/static|_next/image|favicon.ico|api/cron|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|api/cron|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

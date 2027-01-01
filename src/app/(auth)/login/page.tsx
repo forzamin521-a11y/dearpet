@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { InstallApp } from "@/components/install-app";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "로그인" };
@@ -22,6 +23,7 @@ export default function LoginPage() {
             매장 가입 신청
           </Link>
         </p>
+        <InstallApp variant="button" />
       </div>
     </main>
   );
