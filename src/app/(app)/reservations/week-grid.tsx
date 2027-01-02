@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import { SLOT_MINUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import {
@@ -122,32 +122,38 @@ export function WeekGrid({
   useDragScroll(scrollRef);
 
   const handledFocusKey = useRef(focusDay.key);
-  const shownWeek = useRef(weekStart);
+  // 마지막으로 스크롤 위치를 맞춘 날짜·주 (null = 아직 한 번도 안 맞춤)
+  const shown = useRef<{ date: string; weekStart: string } | null>(null);
 
-  // 주가 바뀌면 일요일부터 보여주고, "오늘"을 누르거나 달력에서 날짜를 고르면 그 날짜 칸을
-  // 고정 시간축 바로 옆(맨 왼쪽)으로 옮긴다. 다른 주로 이동하는 중이면 그 주가 그려진 뒤 처리한다.
-  useEffect(() => {
+  // 처음 열 때는 기준 날짜(로그인 직후엔 오늘), 그 뒤로는 "오늘"·달력에서 고른 날짜나 오늘로
+  // 돌아온 경우 그 날짜 칸을 고정 시간축 바로 옆(맨 왼쪽)으로 옮긴다. 그 외에 주가 바뀌면
+  // 일요일부터 보여준다. 일요일이 먼저 보였다가 움직이지 않도록 화면에 그려지기 전에 처리한다.
+  useLayoutEffect(() => {
     const scrollEl = scrollRef.current;
     if (!scrollEl) return;
-    if (focusDay.key !== handledFocusKey.current) {
-      const dayEl = scrollEl.querySelector<HTMLElement>(
-        `[data-day="${focusDay.date}"]`
-      );
-      if (dayEl) {
-        handledFocusKey.current = focusDay.key;
-        shownWeek.current = weekStart;
-        scrollEl.scrollLeft +=
-          dayEl.getBoundingClientRect().left -
-          scrollEl.getBoundingClientRect().left -
-          AXIS_WIDTH;
-        return;
-      }
+    const scrollToDay = (day: string) => {
+      const dayEl = scrollEl.querySelector<HTMLElement>(`[data-day="${day}"]`);
+      if (!dayEl) return false;
+      scrollEl.scrollLeft +=
+        dayEl.getBoundingClientRect().left -
+        scrollEl.getBoundingClientRect().left -
+        AXIS_WIDTH;
+      return true;
+    };
+
+    const prev = shown.current;
+    shown.current = { date, weekStart };
+    // 다른 주로 이동하는 중이면 그 주가 그려진 뒤(다음 실행) 처리한다
+    if (focusDay.key !== handledFocusKey.current && scrollToDay(focusDay.date)) {
+      handledFocusKey.current = focusDay.key;
+      return;
     }
-    if (shownWeek.current !== weekStart) {
-      shownWeek.current = weekStart;
+    if (!prev || (prev.date !== date && date === kstDateString())) {
+      scrollToDay(date);
+    } else if (prev.weekStart !== weekStart) {
       scrollEl.scrollLeft = 0;
     }
-  }, [weekStart, focusDay]);
+  }, [date, weekStart, focusDay]);
 
   const startMin = timeToMinutes(openTime);
   // 마감시간을 넘겨 끝나는 예약이 한 주 중 하루라도 있으면 그만큼 전체 그리드를 늘린다.
