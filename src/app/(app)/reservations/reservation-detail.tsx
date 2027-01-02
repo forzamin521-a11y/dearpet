@@ -468,16 +468,21 @@ export function ReservationDetail({
                         key={sale.id}
                         className="space-y-1 rounded-md bg-muted/50 p-2 text-xs"
                       >
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold">
-                            {sale.date.replaceAll("-", ". ")}
-                          </span>
-                          {sale.reservationId === reservation.id && (
-                            <span className="rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-medium text-green-800">
-                              이번 예약
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 pt-0.5">
+                            <span className="font-semibold whitespace-nowrap">
+                              {sale.date.replaceAll("-", ". ")}
                             </span>
-                          )}
-                          <span className="ml-auto text-sm font-semibold">
+                            <span className="text-muted-foreground">
+                              {sale.staffLabel ?? "담당자 미지정"}
+                            </span>
+                            {sale.reservationId === reservation.id && (
+                              <span className="rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap text-green-800">
+                                이번 예약
+                              </span>
+                            )}
+                          </div>
+                          <span className="shrink-0 text-sm font-semibold">
                             {sale.total.toLocaleString()}원
                           </span>
                         </div>

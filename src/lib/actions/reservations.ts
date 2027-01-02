@@ -309,6 +309,8 @@ export interface CustomerSaleEntry {
   reservationId: string | null;
   date: string;
   total: number;
+  /** 매출 담당자 (예: "원장님🩷") */
+  staffLabel: string | null;
   items: SaleItem[];
   memo: string;
 }
@@ -328,9 +330,10 @@ export async function getCustomerRecords(customerId: string): Promise<{
     hasPermission(ctx.profile!, "stats")
       ? supabase
           .from("sales")
-          .select("id, reservation_id, sale_date, total_amount, items, memo", {
-            count: "exact",
-          })
+          .select(
+            "id, reservation_id, sale_date, total_amount, items, memo, staff:profiles(name, emoji)",
+            { count: "exact" }
+          )
           .eq("shop_id", ctx.shop!.id)
           .eq("customer_id", customerId)
           .order("sale_date", { ascending: false })
@@ -342,14 +345,18 @@ export async function getCustomerRecords(customerId: string): Promise<{
 
   return {
     visits,
-    sales: (salesRes?.data ?? []).map((s) => ({
-      id: s.id,
-      reservationId: s.reservation_id,
-      date: s.sale_date,
-      total: s.total_amount,
-      items: (s.items ?? []) as SaleItem[],
-      memo: s.memo ?? "",
-    })),
+    sales: (salesRes?.data ?? []).map((s) => {
+      const staff = s.staff as unknown as { name: string; emoji: string } | null;
+      return {
+        id: s.id,
+        reservationId: s.reservation_id,
+        date: s.sale_date,
+        total: s.total_amount,
+        staffLabel: staff ? `${staff.name}${staff.emoji}` : null,
+        items: (s.items ?? []) as SaleItem[],
+        memo: s.memo ?? "",
+      };
+    }),
     salesCount: salesRes?.count ?? 0,
   };
 }
