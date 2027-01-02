@@ -5,6 +5,7 @@ import { getAuthContext, hasPermission } from "@/lib/auth";
 import { getReservations } from "@/lib/data/reservations";
 import { kstDateString, nowMs, weekDays } from "@/lib/time";
 import type { ConsentForm, Profile, Service } from "@/lib/types";
+import { LiveRefresh } from "@/components/live-refresh";
 import { RefreshIfStale } from "@/components/refresh-if-stale";
 import { ReservationsView } from "./reservations-view";
 
@@ -66,6 +67,7 @@ export default async function ReservationsPage({
   return (
     <>
       <RefreshIfStale renderedAt={nowMs()} />
+      <LiveRefresh shopId={shop.id} />
       <ReservationsView
         shopName={shop.name}
         openTime={String(shop.open_time).slice(0, 5)}
