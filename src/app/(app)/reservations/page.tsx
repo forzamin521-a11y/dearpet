@@ -83,6 +83,7 @@ export default async function ReservationsPage({
           update: hasPermission(profile, "update"),
           cancel: hasPermission(profile, "cancel"),
           delete: hasPermission(profile, "delete"),
+          stats: hasPermission(profile, "stats"),
         }}
       />
     </>

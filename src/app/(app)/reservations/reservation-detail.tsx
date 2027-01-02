@@ -4,10 +4,9 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Link2, Pencil, Receipt } from "lucide-react";
 import {
-  getCustomerGroomingHistory,
+  getCustomerRecords,
   registerSaleForReservation,
   updateReservationStatus,
-  type CustomerHistoryEntry,
 } from "@/lib/actions/reservations";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +43,7 @@ import { formatKoreanDate, formatKoreanTime } from "@/lib/time";
 import type { ReservationFull } from "@/lib/data/reservations";
 import type { Profile, ReservationStatus, SaleItem } from "@/lib/types";
 import type { CalendarPermissions } from "./reservations-view";
+import { MemoEditor } from "./memo-editor";
 import { SaleRegisterDialog, type SalePayment } from "./sale-register-dialog";
 
 const STATUS_ORDER: ReservationStatus[] = [
@@ -79,19 +79,46 @@ export function ReservationDetail({
     null
   );
   // 이전 방문 기록 — 고객이 왔을 때 지난 미용 내용을 바로 보여주기 위해 열자마자 불러온다
-  const [history, setHistory] = useState<CustomerHistoryEntry[] | null>(null);
-  const [historyPending, startHistoryTransition] = useTransition();
+  const [records, setRecords] = useState<Awaited<
+    ReturnType<typeof getCustomerRecords>
+  > | null>(null);
+  const [recordsFailed, setRecordsFailed] = useState(false);
   const customerId = reservation.customer?.id;
+  const hasSale = reservation.sales.length > 0;
 
+  // hasSale: 여기서 매출을 등록하면 매출 내역도 다시 불러온다
   useEffect(() => {
     if (!customerId) return;
-    startHistoryTransition(async () => {
-      const data = await getCustomerGroomingHistory(customerId);
-      setHistory(data);
-    });
-  }, [customerId]);
+    let alive = true;
+    getCustomerRecords(customerId).then(
+      (data) => {
+        if (!alive) return;
+        setRecords(data);
+        setRecordsFailed(false);
+      },
+      () => alive && setRecordsFailed(true)
+    );
+    return () => {
+      alive = false;
+    };
+  }, [customerId, hasSale]);
+  const pastVisits = (records?.visits ?? []).filter(
+    (entry) => entry.reservationId !== reservation.id
+  );
+  const recordsMessage = recordsFailed
+    ? "기록을 불러오지 못했습니다. 창을 닫았다가 다시 열어 주세요."
+    : "불러오는 중...";
 
-  const hasSale = reservation.sales.length > 0;
+  // 수정 중인 메모 (한 번에 하나) — 수정 중에는 바깥을 눌러도 창이 닫히지 않게 한다
+  const [editingMemo, setEditingMemo] = useState<string | null>(null);
+  const memoProps = (key: string) => ({
+    editing: editingMemo === key,
+    onEditingChange: (editing: boolean) => setEditingMemo(editing ? key : null),
+    disabled: editingMemo !== null && editingMemo !== key,
+  });
+  const keepOpenWhileEditing = (e: Event) => {
+    if (editingMemo) e.preventDefault();
+  };
 
   const canChangeTo = (status: ReservationStatus): boolean =>
     permissionsForStatus(status).some((perm) => permissions[perm]);
@@ -166,7 +193,11 @@ export function ReservationDetail({
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent
+        className="w-full overflow-y-auto sm:max-w-lg"
+        onInteractOutside={keepOpenWhileEditing}
+        onEscapeKeyDown={keepOpenWhileEditing}
+      >
         <SheetHeader>
           <SheetTitle>예약 정보</SheetTitle>
         </SheetHeader>
@@ -261,6 +292,19 @@ export function ReservationDetail({
             </p>
           </div>
 
+          {/* 예약 메모 */}
+          <section className="space-y-2">
+            <p className="text-sm font-semibold">예약 메모</p>
+            <MemoEditor
+              target="reservation"
+              id={reservation.id}
+              label="예약 메모"
+              memo={reservation.memo}
+              canEdit={permissions.create || permissions.update}
+              {...memoProps("reservation")}
+            />
+          </section>
+
           {/* 보호자 정보 */}
           <section className="space-y-2">
             <p className="text-sm font-semibold">보호자 정보</p>
@@ -273,10 +317,15 @@ export function ReservationDetail({
                   {phone}
                 </p>
               ))}
-              {reservation.customer?.memo && (
-                <p className="text-muted-foreground">
-                  📝 {reservation.customer.memo}
-                </p>
+              {reservation.customer && (
+                <MemoEditor
+                  target="customer"
+                  id={reservation.customer.id}
+                  label="보호자 메모"
+                  memo={reservation.customer.memo}
+                  className="mt-2"
+                  {...memoProps("customer")}
+                />
               )}
             </div>
           </section>
@@ -315,10 +364,15 @@ export function ReservationDetail({
                     "서비스 미지정"
                   )}
                 </p>
-                {rp.pet?.memo && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    📝 {rp.pet.memo}
-                  </p>
+                {rp.pet && (
+                  <MemoEditor
+                    target="pet"
+                    id={rp.pet.id}
+                    label="반려동물 메모"
+                    memo={rp.pet.memo}
+                    className="mt-2"
+                    {...memoProps(rp.id)}
+                  />
                 )}
               </div>
             ))}
@@ -330,23 +384,14 @@ export function ReservationDetail({
               <Separator />
               <section className="space-y-2">
                 <p className="text-sm font-semibold">이전 방문 기록</p>
-                {historyPending && (
+                {pastVisits.length === 0 && (
                   <p className="py-3 text-center text-xs text-muted-foreground">
-                    불러오는 중...
+                    {records ? "지난 방문 기록이 없습니다." : recordsMessage}
                   </p>
                 )}
-                {!historyPending &&
-                  (history ?? []).filter((entry) => entry.reservationId !== reservation.id)
-                    .length === 0 && (
-                    <p className="py-3 text-center text-xs text-muted-foreground">
-                      지난 방문 기록이 없습니다.
-                    </p>
-                  )}
-                {!historyPending && (
+                {pastVisits.length > 0 && (
                   <div className="max-h-64 space-y-2 overflow-y-auto">
-                    {(history ?? [])
-                      .filter((entry) => entry.reservationId !== reservation.id)
-                      .map((entry) => {
+                    {pastVisits.map((entry) => {
                         const entryStatus =
                           RESERVATION_STATUS[
                             entry.status as keyof typeof RESERVATION_STATUS
@@ -396,6 +441,74 @@ export function ReservationDetail({
             </>
           )}
 
+          {/* 매출 내역 (매출 통계 권한이 있는 계정만) */}
+          {customerId && permissions.stats && (
+            <>
+              <Separator />
+              <section className="space-y-2">
+                <p className="text-sm font-semibold">
+                  매출 내역
+                  {records && records.salesCount > 0 && (
+                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                      총 {records.salesCount}건
+                      {records.salesCount > records.sales.length &&
+                        ` 중 최근 ${records.sales.length}건`}
+                    </span>
+                  )}
+                </p>
+                {!records?.sales.length && (
+                  <p className="py-3 text-center text-xs text-muted-foreground">
+                    {records ? "매출 내역이 없습니다." : recordsMessage}
+                  </p>
+                )}
+                {!!records?.sales.length && (
+                  <div className="max-h-72 space-y-2 overflow-y-auto">
+                    {records.sales.map((sale) => (
+                      <div
+                        key={sale.id}
+                        className="space-y-1 rounded-md bg-muted/50 p-2 text-xs"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold">
+                            {sale.date.replaceAll("-", ". ")}
+                          </span>
+                          {sale.reservationId === reservation.id && (
+                            <span className="rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-medium text-green-800">
+                              이번 예약
+                            </span>
+                          )}
+                          <span className="ml-auto text-sm font-semibold">
+                            {sale.total.toLocaleString()}원
+                          </span>
+                        </div>
+                        {sale.items.map((item, i) => (
+                          <div
+                            key={i}
+                            className="flex justify-between gap-2 text-muted-foreground"
+                          >
+                            <span className="min-w-0 break-words">
+                              {[item.petName, item.description]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                            <span className="shrink-0">
+                              {item.amount.toLocaleString()}원
+                            </span>
+                          </div>
+                        ))}
+                        {sale.memo && (
+                          <p className="break-words whitespace-pre-wrap text-muted-foreground">
+                            📝 {sale.memo}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+
           {/* 동의서 */}
           {reservation.consent_submissions.length > 0 && (
             <>
@@ -409,17 +522,6 @@ export function ReservationDetail({
             </>
           )}
 
-          {reservation.memo && (
-            <>
-              <Separator />
-              <section className="space-y-1">
-                <p className="text-sm font-semibold">예약 메모</p>
-                <p className="text-sm text-muted-foreground">
-                  {reservation.memo}
-                </p>
-              </section>
-            </>
-          )}
         </div>
       </SheetContent>
 

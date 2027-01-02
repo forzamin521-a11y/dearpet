@@ -304,6 +304,56 @@ export async function getCustomerGroomingHistory(
   }));
 }
 
+export interface CustomerSaleEntry {
+  id: string;
+  reservationId: string | null;
+  date: string;
+  total: number;
+  items: SaleItem[];
+  memo: string;
+}
+
+/** 예약 상세에 보여줄 고객 기록: 이전 방문 + 매출 내역(통계 권한이 있을 때만, 최근 30건) */
+export async function getCustomerRecords(customerId: string): Promise<{
+  visits: CustomerHistoryEntry[];
+  sales: CustomerSaleEntry[];
+  salesCount: number;
+}> {
+  const ctx = await requireShop();
+  if (!ctx) return { visits: [], sales: [], salesCount: 0 };
+
+  const supabase = await createClient();
+  const [visits, salesRes] = await Promise.all([
+    getCustomerGroomingHistory(customerId),
+    hasPermission(ctx.profile!, "stats")
+      ? supabase
+          .from("sales")
+          .select("id, reservation_id, sale_date, total_amount, items, memo", {
+            count: "exact",
+          })
+          .eq("shop_id", ctx.shop!.id)
+          .eq("customer_id", customerId)
+          .order("sale_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(30)
+      : null,
+  ]);
+  if (salesRes?.error) throw new Error("매출 내역 조회 실패");
+
+  return {
+    visits,
+    sales: (salesRes?.data ?? []).map((s) => ({
+      id: s.id,
+      reservationId: s.reservation_id,
+      date: s.sale_date,
+      total: s.total_amount,
+      items: (s.items ?? []) as SaleItem[],
+      memo: s.memo ?? "",
+    })),
+    salesCount: salesRes?.count ?? 0,
+  };
+}
+
 /** 동의서 제출 건 생성 후 서명 링크 반환 */
 async function createConsentSubmission(
   shopId: string,
@@ -553,6 +603,50 @@ export async function registerSaleForReservation(
 
   revalidatePath("/reservations");
   revalidatePath("/sales");
+  return { ok: true };
+}
+
+// ---------------- 예약 상세에서 메모만 바로 수정 ----------------
+
+export type MemoTarget = "reservation" | "customer" | "pet";
+
+/** 메모 칸만 바꾼다 (예약 내용·상태는 그대로, 알림톡 발송 없음) */
+export async function updateMemo(
+  target: MemoTarget,
+  id: string,
+  memo: string
+): Promise<ActionResult> {
+  const ctx = await requireShop();
+  if (!ctx) return { ok: false, error: "로그인이 필요합니다." };
+
+  const profile = ctx.profile!;
+  const table = { reservation: "reservations", customer: "customers", pet: "pets" }[
+    target
+  ];
+  if (!table) return { ok: false, error: "잘못된 요청입니다." };
+  if (
+    target === "reservation" &&
+    !hasPermission(profile, "create") &&
+    !hasPermission(profile, "update")
+  ) {
+    return { ok: false, error: "예약 메모를 수정할 권한이 없습니다." };
+  }
+
+  // 예약 행은 DB 정책상 "변경/취소" 권한만 수정할 수 있어, 등록 권한만 있는 직원도 메모를
+  // 남길 수 있도록 위에서 권한을 확인한 뒤 자기 매장 예약의 메모만 관리자 키로 바꾼다.
+  const db = target === "reservation" ? createAdminClient() : await createClient();
+  const { data, error } = await db
+    .from(table)
+    .update({ memo: memo.trim() })
+    .eq("id", id)
+    .eq("shop_id", ctx.shop!.id)
+    .select("id");
+  if (error || data.length === 0) {
+    return { ok: false, error: "메모 저장에 실패했습니다." };
+  }
+
+  revalidatePath("/reservations");
+  if (target !== "reservation") revalidatePath("/customers");
   return { ok: true };
 }
 

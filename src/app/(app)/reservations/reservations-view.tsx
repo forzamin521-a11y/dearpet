@@ -42,6 +42,7 @@ export interface CalendarPermissions {
   update: boolean;
   cancel: boolean;
   delete: boolean;
+  stats: boolean;
 }
 
 interface ReservationsViewProps {
